@@ -55,6 +55,19 @@ class Check(unittest.TestCase):
             self.assertEqual(0, run("compare", str(before), str(before))[0])
 
 
+class Isolated(unittest.TestCase):
+    def test_runs_with_python_isolated_mode_from_another_folder(self):
+        answer = '{"findings": []}'
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "a.txt").write_text(ERROR, "utf-8")
+            Path(d, "answer.json").write_text(answer, "utf-8")
+            for args, stdin in ((["check", "--json"], ERROR), (["gate"], json.dumps({"text": ERROR, "kind": "mail"})), (["review", "a.txt", "--answer", "answer.json", "--json"], "")):
+                with self.subTest(args=args):
+                    r = subprocess.run([sys.executable, "-I", str(RUN), *args], input=stdin.encode(), capture_output=True, cwd=d, timeout=30)
+                    self.assertEqual((1, b""), (r.returncode, r.stderr))
+                    self.assertIn("B001", r.stdout.decode())
+
+
 class Gate(unittest.TestCase):
     def call(self, **request):
         code, out, err = run("gate", stdin=json.dumps(request, ensure_ascii=False))

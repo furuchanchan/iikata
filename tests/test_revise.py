@@ -82,7 +82,7 @@ class Prompt(unittest.TestCase):
         self.assertIn("`````", build_prompt("````\nx\n````"))
 
     def test_every_type_is_complete(self):
-        self.assertEqual(9, len(reading_types()))
+        self.assertEqual(10, len(reading_types()))
         for t in reading_types().values():
             self.assertTrue(all(t[k] for k in ("name", "wrong", "ok", "bad", "good")))
             self.assertEqual([], merge(t["good"], {"findings": []})[0], t["id"])  # 良い例に、道具の指摘が出ない
