@@ -20,6 +20,17 @@ GPT が書いた文は、B も C も Claude が直します。
 
 ## 結果
 
+| 書いて直したモデル | A の誤り | B の誤り | C の誤り | C が少ない問い／多い問い |
+|---|---|---|---|---|
+| 全部（24問） | 54 | 58 | 55 | 6／2（p=0.29、差があるとは言えない） |
+| Qwen3-4B-Instruct-2507（4bit、手元、8問） | 43 | 44 | 44 | 3／2 |
+| Claude Sonnet 5.6（8問） | 3 | 4 | 3 | 1／0 |
+| GPT が書き、Claude Sonnet 5.6 が直す（8問） | 8 | 10 | 8 | 2／0 |
+
+追加で、Qwen の8問を Claude Sonnet 5.6 に直させると、誤りは A 45、B 27、C 42 でした。A は上の表の43と同じ文です。別の回に審査させたので、同じ文でも2つずれました。審査にはこのくらいのゆれがあります。
+
+Claude と GPT の素の文には、直す所がほとんどありませんでした。小さい Qwen は、自分の文の誤りを自分では読み取れませんでした。試した Qwen は手元で動く4Bの1つだけです。
+
 - [results/fix_power/](results/fix_power/)：主な測り。C が少ない問い6、多い問い2、p=0.29。**線に届いていません。**
 - [results/fix_power_extra/](results/fix_power_extra/)：主な結果を見た後に足した測り。Qwen が書いた8問を、B も C も Claude に直させた物。C が多い問い7、少ない問い0、p=0.016。**B の方が誤りが少ない。**
 
@@ -35,3 +46,5 @@ python3 bench/fix_power.py fix
 python3 bench/fix_power.py judge --name claude --command 'claude -p --model claude-opus-5-6 --effort medium'
 python3 bench/fix_power.py report
 ```
+
+見つける力の測りは [detection.md](detection.md) にあります。

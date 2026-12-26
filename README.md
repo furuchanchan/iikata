@@ -1,8 +1,8 @@
 # kotobazukai
 
-> **English**: kotobazukai finds wording errors in Japanese business writing: misused keigo, phrasing that sounds rude to a client, and artifacts that language models leave behind (Simplified Chinese characters, literal translations, leftover Markdown). A small rule-based checker handles what can be decided from the characters alone. An Agent Skill lets your own AI read for context-dependent errors, and every suggested fix is verified one by one so that numbers, dates, names and negations do not change. Python 3.11+, standard library only, MIT.
+> **English**: kotobazukai checks Japanese business messages before you send them. It points out misused keigo, wording that sounds rude to a client, and artifacts that language models leave behind (Simplified Chinese characters, literal translations, leftover Markdown), with a reason and a suggested fix. A small rule-based checker runs offline. An Agent Skill lets your own AI read for context-dependent errors. Each suggested fix is checked, and fixes detected as changing numbers, dates, names or negations are not applied. Python 3.11+, standard library only, MIT.
 
-日本語のビジネス文から、言葉遣いの誤りと、言語モデルが残した日本語の崩れを見つける道具です。取引先へのメール、チャット、お詫び、提案書、日程調整の文を対象にしています。
+AI が書いた日本語のビジネス文を、送る前に点検する道具です。敬語の誤り、相手に失礼な言い方、簡体字や直訳調などの崩れを、理由と直し例つきで挙げます。
 
 ```console
 $ kotobazukai check 文.txt
@@ -19,7 +19,11 @@ $ kotobazukai check 文.txt
 誤り 2件　注意 1件
 ```
 
-指摘の強さは2つです。「誤り」は、だれが見ても直す物です。「注意」は場面によって直す物で、どんな時なら問題ないかを必ず添えます。
+- **向いている使い方**：メールやチャットを送る前に、間違いの少ない指摘で点検する。Claude Sonnet 5.6 の読みを足す `review` では、指摘の99%が正しい物でした。同じ AI に「おかしい所を挙げて」と頼むだけだと54%です。
+- **向いていない使い方**：見落としを一番少なくしたい時。`review` が見つけた割合は76%で、頼むだけの87%に負けます。AI を使わない `check` と `gate` は49%です。
+- **文章を良くする道具ではありません。** 直した後の誤りの数を比べても、差は出ませんでした。崩れの大きい下書きでは、Claude Sonnet 5.6 に「直して」と頼む方が良い結果でした（8問中7問）。
+
+数はどれも、作り物の文で測った物です。実際のメールで見つけた割合は、まだ測っていません（[測った結果](#測った結果)）。
 
 ## 何を見つけるか
 
@@ -30,30 +34,62 @@ $ kotobazukai check 文.txt
 
 髙・﨑・濵のような人名の字、「」の中の引用、URL、コードは指摘しません。中国の会社名・地名・人名も、それと分かる物は指摘しません。見分けられない時は「注意」にとどめ、自動では直しません。
 
-文章の「AIっぽさ」を取る道具ではありません。それには次の公開物があります：[yomiyasu](https://github.com/nanaism/yomiyasu)、[natural-japanese](https://github.com/coji/natural-japanese)、[nihongo](https://github.com/AnIT012/nihongo)、[humanizer-ja](https://github.com/gonta223/humanizer-ja)、[textlint-rule-preset-ai-writing](https://github.com/textlint-ja/textlint-rule-preset-ai-writing)。
+## 本文がどこへ送られるか
+
+- `check`・`gate`・`rules`・`apply` は手元だけで動き、本文を外へ送りません。本文を外へ出せない時は、`check` か `gate` を端末から直接使ってください。
+- Agent Skill と `mcp` でも、道具の処理は手元で終わります。ただし、呼び出した AI（Claude Code など）は本文を読みます。
+- `review` は、`--ai` に書いたコマンドへ、指示文と本文を渡します。その先での保存や学習への利用は、お使いの AI の契約に従います。
+
+| 1通（平均256字）あたり | 時間 |
+|---|---|
+| `check` | 0.1秒 |
+| `review`（Claude Sonnet 5.6） | 2.7〜3.7秒 |
+| `review`（Claude Haiku 5.5） | 4.5〜6.0秒 |
+
+`review` が AI に渡す文は、本文を入れて約3,300字です。
 
 ## 入れ方
 
-`OWNER` は公開先の名前に替えてください。
-
 ```bash
 # Agent Skill として（Claude Code など）。道具の本体も一緒に入る
-npx skills add OWNER/kotobazukai
+npx skills add furuchanchan/kotobazukai
 
 # コマンドとして
-uv tool install git+https://github.com/OWNER/kotobazukai
+uv tool install git+https://github.com/furuchanchan/kotobazukai@v0.1.0
 ```
+
+Skill を入れた後は、「このメールを送る前に kotobazukai で点検して」のように頼みます。
 
 Python 3.11 以上があれば動き、ほかの部品は要りません。
 
 ## 使い方
 
-### 道具だけで調べる
+### 送る前に止める
+
+メールの送信や下書きの登録の直前に、`gate` を挟みます。標準入力の JSON を、止める物（stops）と知らせる物（notes）に分けて返します。止めるのは「誤り」だけです。
+
+`gate` は AI を使いません。見つけた割合は49%なので、通っても誤りが無いとは言えません。文脈で決まる誤りまで見る時は、送る前に `review` をかけ、人が確かめてください。
+
+```console
+$ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"}' | kotobazukai gate
+{"stops": [{"rule": "B001 自分側の動作に尊敬語", "text": "弊社が資料をご覧になりました", "why": "…"}], "notes": []}
+```
+
+`kind` は `mail`（メール）、`form`（問い合わせフォーム）、`dm`（チャット）です。`dm` では、感嘆符と絵文字1つを見逃します。署名と引用は除いて渡してください。
+
+### 直した後に、数字や名前が変わっていないかを見る
+
+```bash
+kotobazukai check 直した後.txt --against 直す前.txt
+```
+
+AI に書き直させた時に、数字・日時・固有名詞・否定が変わっていないかを比べます。
+
+### ファイルを調べる
 
 ```bash
 kotobazukai check 文.txt                       # 人が読む形
 kotobazukai check --json --fail-on error < 文  # 標準入力から。「誤り」がある時だけ失敗にする
-kotobazukai check 直した後.txt --against 直す前.txt  # 数字・日時・固有名詞・否定が変わっていないかも見る
 kotobazukai rules                              # ルールの一覧
 ```
 
@@ -66,20 +102,11 @@ kotobazukai review 文.txt --ai 'claude -p' --json > findings.json
 kotobazukai apply 文.txt --findings findings.json --write
 ```
 
+`apply --write` は元のファイルを書き換えます。付けなければ、直す所を表示するだけです。
+
 `--ai` には、指示文を標準入力で受け、答えを標準出力に出すコマンドを渡します。ほかのチャット型の AI を使う時は、`kotobazukai prompt 文.txt` の出力を貼り、答えを `review --answer 答え.json` で渡します。
 
-AI には直した全文ではなく、指摘の一覧を出させます。道具は1件ずつ、元の字が本文にあるか、直しで数字・日時・固有名詞・否定が変わらないかを確かめます。変わってしまう直しは使わず、指摘だけを一覧に残します。
-
-### 送信前の点検につなぐ
-
-標準入力の JSON を、止める物（stops）と知らせる物（notes）に分けて返します。AI は使いません。
-
-```console
-$ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"}' | kotobazukai gate
-{"stops": [{"rule": "B001 自分側の動作に尊敬語", "text": "弊社が資料をご覧になりました", "why": "…"}], "notes": []}
-```
-
-`kind` は `mail`（メール）、`form`（問い合わせフォーム）、`dm`（チャット）です。`dm` では、感嘆符と絵文字1つを見逃します。署名と引用は除いて渡してください。
+AI には直した全文ではなく、指摘の一覧を出させます。道具は1件ずつ、元の字が本文にあるか、直しで数字・日時・固有名詞・否定が変わらないかを確かめます。変わると分かった直しは使わず、指摘だけを一覧に残します。
 
 ### そのほか
 
@@ -89,65 +116,41 @@ $ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"
 
 ## 測った結果
 
-測る前に合格の線を決め、作る人に見せていない文で、別の担当が採点しました。文はすべて作り物です。
+v0.1.0 の数です。文はすべて作り物で、合格の線は測る前に決めました。
 
-### 見つける力
+### 見つける力と、間違った指摘
 
-ビジネス文120通（誤りを入れた60通に203か所、正しい60通）で、1回ずつ測りました。版は e23de4f です。
+ビジネス文120通（誤りを入れた60通に203か所、正しい60通）で測りました。誤りは17の型を11〜12か所ずつ、この道具を知らない Claude Opus に入れさせました。どれもこの道具が対象にしている型なので、対象の外の誤りを見つける力は分かりません。
 
-| | 入れた誤りを見つけた割合 | 指摘が正しい割合 | 正しい文60通のうち、指摘が付いた数 |
+| | 入れた誤りを見つけた割合 | 指摘が正しい割合 | 正しい60通のうち「誤り」と断定 | 正しい60通のうち「注意」だけ |
+|---|---|---|---|---|
+| 合格の線 | 70%以上 | 90%以上 | 1通まで | なし |
+| 道具と Claude Sonnet 5.6 の読み | 76% | 99% | 0通 | 2通 |
+| 道具と Claude Haiku 5.5 の読み | **69%（届かず）** | 98% | 0通 | 3通 |
+| 道具だけ | **49%（届かず）** | 91% | 0通 | 6通 |
+
+比べる相手は、同じ AI に「おかしい所を挙げて」と頼むだけの形です。強さの区別は無いので、正しい文に指摘が付いた通数だけを数えました。
+
+| | 入れた誤りを見つけた割合 | 指摘が正しい割合 | 正しい60通のうち、指摘が付いた数 |
 |---|---|---|---|
-| 合格の線 | 70%以上 | 90%以上 | 「誤り」が1通まで |
-| 道具と AI の読み（Claude Sonnet 5.6） | 77% | 99% | 2通（**届かず**） |
-| 道具と AI の読み（Claude Haiku 5.5） | 72% | 97% | 5通 |
-| 道具だけ | **51%（届かず）** | 90% | － |
-| 比べる相手：Sonnet 5.6 に「おかしい所を挙げて」と頼むだけ | **87%** | 54% | 37通 |
-| 比べる相手：Haiku 5.5 に同じ事を頼むだけ | 77% | 24% | 60通 |
+| Claude Sonnet 5.6 に頼むだけ | **87%** | 54% | 37通 |
+| Claude Haiku 5.5 に頼むだけ | **77%** | 24% | 60通 |
 
-- **見つける割合だけなら、AI に頼むだけの方が上です。** そのかわり、頼むだけだと指摘の半分ほど（Haiku 5.5 では4つに3つ）が間違いで、正しい文にも指摘が付きます。AI の読みを足したこの道具は、見落としは増えますが、挙げた指摘はほぼそのまま信じられます。
-- 道具だけでは、入れた誤りの半分ほどを見落とします。初めの版 57c4e09 の測りでは55%（186か所のうち103）でした。指摘が0件でも、誤りが無いとは言えません。
-- 95%の幅は、見つけた割合の Sonnet 5.6 が72〜82%、Haiku 5.5 が66〜78%です。
-- この測りで、正しい文に「誤り」を付けたルールが見つかったので、その後の版で絞りました。絞った後の版（bc2a2a5）に同じ120通を流し直すと、道具だけで見つけた割合は49%（203か所のうち100）でした。前の版（e23de4f）は51%（104か所）です。1回目の結果を見て直した後の2回目なので、伏せた測りではありません。
+- 見つける割合だけなら、頼むだけの方が上です。そのかわり、Sonnet 5.6 で指摘の半分ほど、Haiku 5.5 で4つに3つが間違いでした。
+- 道具だけでは、誤りの半分ほどを見落とします。指摘が0件でも、誤りが無いとは言えません。
+- 上の表は、同じ120通での2回目の測りです。1回目の結果を見て、間違った指摘を出したルールを直しました。1回目（作る人に見せていない文での測り）は、Sonnet 5.6 で77%と99%、Haiku 5.5 で72%と97%でした。頼むだけの数は1回目の物です。
 
-### 間違った指摘
+直した後の版は、作る人に見せていない別の30通でも確かめました。外国の会社名・人名・地名などを含む、正しい文だけの組です。道具だけ、Sonnet 5.6、Haiku 5.5 のどれも、「誤り」と断定した文は0通、自動の直しで変わった文も0通でした。30通で0通でも、95%の幅では10通に1通ほどまでありえます。
 
-絞った後の版（bc2a2a5）に、正しい文だけの新しい60通を、作る人に見せずに流しました。**線に届きませんでした。**
-
-| 正しい文60通のうち | 合格の線 | 結果 |
-|---|---|---|
-| 「誤り」と断定した文 | 1通まで | 2通（**届かず**） |
-| 自動の直しで変わった文 | 0通 | 1通（**届かず**） |
-
-道具だけ、Claude Sonnet 5.6 の読みを足した形、Claude Haiku 5.5 の読みを足した形の3つとも、同じ数でした。原因は簡体字のルールで、中国語の正しい表記を、日本語への混ざりと断定していました。その後の版で、「誤り」とするのは「ご确认ください」のように敬語の形に挟まれた語だけに狭めました。ほかの簡体字は「注意」とし、自動では直しません。
-
-狭めた後の版（4e4caa7）には、外国の会社名・人名・地名などを含む正しい文だけの新しい30通を、作る人に見せずに流しました。合格の線は、どちらも0通です。
-
-| 正しい文30通のうち | 道具だけ | Sonnet 5.6 の読みを足した形 | Haiku 5.5 の読みを足した形 |
-|---|---|---|---|
-| 「誤り」と断定した文 | 0通 | 0通 | 0通 |
-| 自動の直しで変わった文 | 0通 | 0通 | 0通 |
-| 「注意」が付いた文 | 3通 | 0通 | 1通 |
-
-30通で0通でも、間違いが無いとは言えません。95%の幅では、10通に1通ほどまでありえます。同じ版で、道具だけが見つけた割合は49%（203か所のうち100）のままでした。
+線に届かなかった前の版の数と、版ごとの直しは [bench/detection.md](bench/detection.md) にあります。
 
 ### 直す力
 
-**この道具で直すと良くなる、とは言えませんでした。** 24の依頼で、A 素の出力、B 同じモデルに「自然なビジネス日本語に直して」とだけ頼んだ物、C この道具と Skill の手順で直した物を比べました（2026年12月26日）。版を伏せた Claude Opus 5.6 が誤りを数えています。審査は1つのモデルだけです。
+**この道具で直すと良くなる、とは言えませんでした。** 24の依頼で誤りの数を比べると、素の出力が54、同じモデルに「自然なビジネス日本語に直して」と頼んだ物が58、この道具の手順で直した物が55でした（p=0.29）。手元で動く小さい Qwen の文では、Claude Sonnet 5.6 に「直して」と頼む方が、この道具の手順より誤りが少なくなりました（8問中7問）。
 
-| 書いて直したモデル | A の誤り | B の誤り | C の誤り | C が少ない問い／多い問い |
-|---|---|---|---|---|
-| 全部（24問） | 54 | 58 | 55 | 6／2（p=0.29、差があるとは言えない） |
-| Qwen3-4B-Instruct-2507（4bit、手元、8問） | 43 | 44 | 44 | 3／2 |
-| Claude Sonnet 5.6（8問） | 3 | 4 | 3 | 1／0 |
-| GPT が書き、Claude Sonnet 5.6 が直す（8問） | 8 | 10 | 8 | 2／0 |
+崩れの大きい下書きは、力のあるモデルに全体を書き直させてください。この道具は、その後に誤りが残っていないか、数字や名前が変わっていないかを確かめるために使えます。
 
-- Claude と GPT の素の文には、直す所がほとんどありませんでした。
-- 小さい Qwen は、自分の文の誤りを自分では読み取れませんでした。試したのは手元で動く4Bの1つだけなので、Qwen 全体の話ではありません。
-- 追加で、Qwen の8問を Claude Sonnet 5.6 に直させました。誤りは A 45、B 27、C 42 で、**ただ「直して」と頼んだ B の方が少なくなりました**（8問中7問、p=0.016）。
-
-崩れの大きい下書きは、力のあるモデルに全体を書き直させてください。この道具は、その後に誤りが残っていないか、数字や名前が変わっていないかを確かめるために使えます。C で数字・人名・会社名が変わった問いは、どちらの比べ方でも0でした。日付の言葉では「本日より」が1か所消えていたので、いまの版は、こうした直しを当てません。
-
-測り方と全部の出力は [bench/](bench/README.md) にあります。
+測り方と全部の出力は [bench/README.md](bench/README.md) にあります。
 
 ## 苦手な事
 
@@ -159,6 +162,7 @@ $ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"
 - 「御社」と「貴社」は、混ざっている時だけ指摘します。書面は「貴社」、会話は「御社」が一般的ですが、どちらかには決めません。
 - 言葉そのものを説明する文書（この README など）では、例として挙げた語や「」の多さを指摘してしまいます。`--disable A104` や、行に `kotobazukai-ignore-line` と書く方法で外せます。
 - AI の読みは、使うモデルで変わります。AI の指摘はすべて「注意」とし、送信前の点検では止める物に使いません。
+- 直しで数字や名前が変わらないかの確かめは、字を比べるだけです。言い換えで意味が変わった時など、すり抜ける事があります。
 
 ## ルールを足す
 
@@ -170,7 +174,9 @@ python3 -m unittest discover -s tests -t .
 
 間違った指摘を減らすことを、見つける数より優先しています。文脈で決まる物は正規表現に足さず、[reading/types.toml](skills/kotobazukai/scripts/kotobazukai/reading/types.toml) に「どんな時に誤りか」と「どんな時は問題ないか」を書いてください。
 
-## 出どころ
+## ほかの公開物との違い
+
+文章の「AIっぽさ」を取る道具ではありません。それには次の公開物があります：[yomiyasu](https://github.com/nanaism/yomiyasu)、[natural-japanese](https://github.com/coji/natural-japanese)、[nihongo](https://github.com/AnIT012/nihongo)、[humanizer-ja](https://github.com/gonta223/humanizer-ja)、[textlint-rule-preset-ai-writing](https://github.com/textlint-ja/textlint-rule-preset-ai-writing)。表記の揺れや技術文書の校正には、[textlint](https://github.com/textlint/textlint) のルールが豊富です。この道具が見るのは、取引先に送る文の敬語と失礼な言い方です。
 
 保護する所を隠す仕組み、前後を比べる仕組み、敬語のルールの一部は、同じ作者の別の道具（公開していません）から写しました。上に挙げた5つの公開物は、範囲を分けるための参考にしただけで、コードもルールも写していません。
 
