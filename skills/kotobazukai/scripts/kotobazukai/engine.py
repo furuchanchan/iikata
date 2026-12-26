@@ -31,7 +31,7 @@ EXTERNAL_RE = re.compile(
     r"|(?m:^[^\n。、]{0,30}[一-龥ァ-ヴー](?:[ 　]?様)[ \t　]*$)")
 INTERNAL_RE = re.compile(
     r"お疲れ(?:様|さま)|(?m:^(?:社員|従業員|関係)?(?:者)?(?:各位|の?皆さん|のみなさん))|(?m:^[^\n。]{0,12}(?:部|課|室|チーム)の?(?:各位|皆さん|みなさん))"
-    r"|(?m:^[^\n。、]{1,8}(?:さん|部長|課長|係長|主任)、?[ \t　]*$)|社内報|就業規則|全社員|社員の皆")
+    r"|(?m:^[^\n。、]{1,8}(?:さん|部長|課長|係長|主任)(?:、|[ \t　]*$))|(?<=[一-龥ァ-ヴー])さん(?=[、がはにのもと])|社内報|就業規則|全社員|社員の皆")
 MAIL_RE = re.compile(
     r"(?m)^(?:件名|Subject|宛先)[ 　]*[:：]|お世話になって(?:お|い)|平素(?:は|より)|^(?:拝啓|謹啓)"
     r"|^[^\n。、]{0,30}[一-龥ァ-ヴー](?:[ 　]?様)[ \t　]*$")
@@ -50,6 +50,8 @@ class Finding:
     reason: str
     ok_when: str = ""
     suggestion: str = ""
+    replacement: str | None = None  # text の代わりに、そのまま入れられる形。無ければ、人か AI が考える
+    source: str = "tool"            # tool＝辞書、ai＝言語モデルの読み
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -66,6 +68,7 @@ class Context:
     @classmethod
     def of(cls, shadow: Shadow, audience: str = "auto", mail: bool | None = None) -> "Context":
         outside, inside = bool(EXTERNAL_RE.search(shadow.text)), bool(INTERNAL_RE.search(shadow.text))
+        # 両方の手がかりがある時は、「貴社」「お世話になっております」など社外の手がかりを優先する
         external = audience == "external" or (audience == "auto" and (outside or not inside))
         is_mail = bool(MAIL_RE.search(shadow.marks)) if mail is None else mail
         return cls(external, outside or inside or is_mail, is_mail, mail is False)
@@ -135,5 +138,6 @@ def check(text: str, fmt: str = "text", audience: str = "auto", protect: tuple[s
             line = text.count("\n", 0, s) + 1
             column = s - (text.rfind("\n", 0, s) + 1) + 1
             findings.append(Finding(rule.id, rule.name, rule.severity, s, e, line, column, text[s:e],
-                                    rule.reason + note, rule.ok_when, suggestion or rule.suggestion))
+                                    rule.reason + note, rule.ok_when, suggestion or rule.suggestion,
+                                    suggestion[1:-1] if suggestion.startswith("「") and suggestion.endswith("」") else None))
     return sorted(findings, key=lambda f: (f.start, f.end))

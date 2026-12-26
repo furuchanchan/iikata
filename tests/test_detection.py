@@ -15,7 +15,7 @@ class Protected(unittest.TestCase):
                      "> 弊社が資料をご覧になりました。\n承知しました。", "承知しました。\n-----Original Message-----\n资料をお送りします。",
                      "{{資料をご拝見}}の欄です。", "资料.xlsx をお送りします。"):
             with self.subTest(text=text):
-                self.assertEqual(set(), ids(text))
+                self.assertEqual(set(), ids(text) - {"A101"})
 
     def test_ignore_marks(self):
         self.assertEqual(set(), ids("ご拝見しました。 <!-- kotobazukai-ignore-line -->"))

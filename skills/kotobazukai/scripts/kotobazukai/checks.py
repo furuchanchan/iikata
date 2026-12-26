@@ -34,10 +34,15 @@ ASK_DATE_RE = re.compile(
 DATE_RE = re.compile(r"\d{1,2}[ ]?月[ ]?\d{1,2}[ ]?日|\d{1,2}[/／]\d{1,2}|(?<![\d年月])\d{1,2}日(?!以内|間|前|後|程度|ほど)|[（(][月火水木金土日][）)]|[月火水木金土日]曜")
 DEADLINE_RE = re.compile(r"(?:[ 　]*[（(][^）)\n]{1,4}[）)])?[ 　]*(?:\d{1,2}[時:：]\d{0,2}分?)?[ 　]*(?:まで|中に|締|必着|付|の(?!午|\d|いずれ|どちら))")
 MD_RULES = (
-    ("太字の記号 **", re.compile(r"\*\*[^*\n]+\*\*|(?<![\d*])\*\*(?=[一-龥ぁ-んァ-ヴ「【])")),
-    ("見出しの記号 #", re.compile(r"^#{1,6} (?=\S)", re.M)),
-    ("表の記号 |", re.compile(r"^\|?[ ]*:?-{3,}:?[ ]*\|[-| :]*$", re.M)),
-    ("リンクの記号 []()", re.compile(rf"\[[^\]\n]+\]\({MASK}+\)")),
+    ("太字の記号", re.compile(r"\*\*[^*\n]+\*\*|(?<![*\d])\*\*(?=[一-龥ぁ-んァ-ヴ「【])|__(?=[一-龥ぁ-んァ-ヴ])[^_\n]+__")),
+    ("斜体の記号", re.compile(r"(?<![*\d])\*(?=[一-龥ぁ-んァ-ヴA-Za-z])[^*\n]{1,30}\*(?![*\d])")),
+    ("取り消し線の記号", re.compile(r"~~[^~\n]+~~")),
+    ("見出しの記号", re.compile(r"^#{1,6} (?=\S)|^#{2,6}(?=[^#\s])", re.M)),
+    ("箇条書きの記号", re.compile(r"^[ \t]*\* (?=\S)", re.M)),
+    ("表の記号", re.compile(r"^\|?[ ]*:?-{3,}:?[ ]*\|[-| :]*$|^\|[^\n]+\|[ ]*$", re.M)),
+    ("リンクの記号", re.compile(rf"\[[^\]\n]+\]\({MASK}+\)")),
+    ("区切りの記号", re.compile(r"(?<=\n\n)(?:---|\*\*\*)(?=\n\n)")),
+    ("コードの記号", re.compile(r"(?<!`)`[^`\n]*[ぁ-んァ-ヴ一-龥][^`\n]*`(?!`)|^```[a-z]*$", re.M)),
 )
 
 
@@ -66,10 +71,9 @@ def markdown_residue(shadow: Shadow, ctx, fmt):
     if fmt != "text":
         return
     for label, pattern in MD_RULES:
-        hits = list(pattern.finditer(shadow.marks))
-        if hits:
-            m = hits[0]
-            yield m.start(), m.end(), "", f"（{label}：{len(hits)}か所）"
+        # コードの記号は、影では隠れているので原文で見る
+        for m in pattern.finditer(shadow.source if label == "コードの記号" else shadow.marks):
+            yield m.start(), m.end(), "", f"（{label}）"
 
 
 def unbalanced_quote(shadow: Shadow, ctx, fmt):
@@ -103,19 +107,29 @@ def emoji(shadow: Shadow, ctx, fmt):
         yield hits[0].start(), hits[0].end(), "", f"（{len(hits)}か所）"
 
 
+# 名前を示す「」。後ろに来る語（画面・ボタンなど）か、中身の終わり（〜書・〜表など）で見分ける
+QUOTE_NAME_AFTER_RE = re.compile(r"、?「|、?と「|は、|です|と(?:い|記|書|入|表|選|呼|の|あ|し|申|伺|聞|お)|、?(?:ボタン|画面|欄|タブ|メニュー|シート|フォルダ|プラン|ページ|機能|アプリ|サービス|ファイル|コース|システム)|の(?:ボタン|画面|欄|項目|シート|件|資料|提案|見積|導入)|[（(]|を(?:押|選|開|クリック|添付|送付|お送り|ご覧|参照|ご参照)|から")
+QUOTE_NAME_RE = re.compile(r"[A-Za-z0-9０-９_]|(?:書|表|届|票|帳|簿|案|版|編|会|室|館|店|部|課|便|号|一覧|申請|設定|保存|送信|登録|確認|手引き|マニュアル|資料|規程|規約|ログイン|アンケート|セミナー|フェア|ガイド|プラン|リスト)$")
+
+
+COMMON_KATAKANA = {"スピード", "コスト", "サポート", "スムーズ", "シンプル", "メリット", "ポイント", "チャンス", "チャレンジ", "アイデア", "ノウハウ", "コスト削減"}
+
+
 def quote_overuse(shadow: Shadow, ctx, fmt):
     text = shadow.source
     spans = []
     for s, e in quote_spans(text):
-        inner, after = text[s + 1:e - 1], text[e:e + 6]
-        if len(inner) > 10 or re.search(r"[。、\n]|様", inner):
+        inner = text[s + 1:e - 1]
+        if not inner or len(inner) > 10 or re.search(r"[。、\n！？!?]|様", inner):
             continue
-        if re.match(r"と(?:い|記|書|入|表|選|呼|の|あ|し|申)|(?:ボタン|画面|欄|タブ|メニュー|シート|フォルダ|プラン|ページ|機能|アプリ|サービス|の(?:ボタン|画面|欄|項目|シート|件|資料))|[（(]|を(?:押|選|開|クリック)|から", after):
+        if QUOTE_NAME_AFTER_RE.match(text, e) or QUOTE_NAME_RE.search(inner) or re.search(r"」[、と]?$", text[:s]):
+            continue
+        if re.search(r"[ァ-ヴー]{3,}", inner) and inner not in COMMON_KATAKANA:  # 製品やサービスの名前
             continue
         spans.append((s, e, inner))
-    if len({x[2] for x in spans}) >= 5 and len(text) / len(spans) <= 80:
-        s, e, inner = spans[0]
-        yield s, e, "", f"（{len(spans)}か所）"
+    if len({x[2] for x in spans}) >= 3:
+        for s, e, inner in spans:
+            yield s, e, f"「{inner}」を、かぎ括弧の無い形にする", ""
 
 
 def _mix(shadow: Shadow, a: str, b: str):

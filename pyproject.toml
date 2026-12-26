@@ -25,4 +25,4 @@ dependencies = []
 kotobazukai = "kotobazukai.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/kotobazukai"]
+packages = ["skills/kotobazukai/scripts/kotobazukai"]

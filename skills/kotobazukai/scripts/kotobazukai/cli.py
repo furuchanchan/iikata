@@ -1,4 +1,4 @@
-"""コマンドの入口。check / gate / compare / rules / mcp"""
+"""コマンドの入口。check / prompt / review / apply / compare / gate / rules / mcp"""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +9,7 @@ from pathlib import Path
 from . import __version__
 from .engine import AUDIENCES, check, load_rules
 from .meaning import compare
+from .revise import apply_findings, ask, build_prompt, merge, parse_answer
 from .shadow import FORMATS, detect_format
 
 LABEL = {"error": "誤り", "warn": "注意"}
@@ -73,6 +74,54 @@ def cmd_check(args) -> int:
         counts = [sum(f.severity == s for _, fs, _ in files for f in fs) for s in ("error", "warn")]
         print(f"誤り {counts[0]}件　注意 {counts[1]}件")
     return int(bad)
+
+
+def cmd_prompt(args) -> int:
+    print(build_prompt(_read(args.file), args.format or detect_format(args.file), args.audience, "\n\n".join(_read(p) for p in args.note)))
+    return 0
+
+
+def _report(path: str, findings, rejected, output: str) -> None:
+    if output == "json":
+        print(json.dumps({
+            "version": __version__,
+            "summary": {s: sum(f.severity == s for f in findings) for s in ("error", "warn")},
+            "files": [{"path": path, "findings": [f.to_dict() for f in findings], "rejected": rejected}],
+        }, ensure_ascii=False, indent=2))
+        return
+    _print_text(path, findings, [])
+    for r in rejected:
+        print(f"使わなかった AI の答え：「{r.get('text')}」　理由：{r['why']}")
+    print(f"誤り {sum(f.severity == 'error' for f in findings)}件　注意 {sum(f.severity == 'warn' for f in findings)}件")
+
+
+def cmd_review(args) -> int:
+    text, fmt = _read(args.file), args.format or detect_format(args.file)
+    if bool(args.ai) == bool(args.answer):
+        raise ValueError("--ai か --answer のどちらか1つを付けてください")
+    answer = _read(args.answer) if args.answer else ask(args.ai, build_prompt(text, fmt, args.audience, "\n\n".join(_read(p) for p in args.note)))
+    findings, rejected = merge(text, parse_answer(answer), fmt, args.audience)
+    _report(args.file, findings, rejected, args.output)
+    return int(_failed(findings, args.fail_on))
+
+
+def cmd_apply(args) -> int:
+    source, fmt = _read(args.file), args.format or detect_format(args.file)
+    data = json.loads(_read(args.findings), strict=False)
+    result = apply_findings(source, data["files"][0]["findings"], fmt, args.audience)
+    if args.write and result["text"] != source:
+        Path(args.file).write_bytes(result["text"].encode("utf-8"))
+    if args.output == "json":
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.output == "body":
+        sys.stdout.buffer.write(result["text"].encode("utf-8"))
+    else:
+        for e in result["applied"]:
+            print(f"直した：「{e['text']}」→「{e['replace']}」")
+        for e in result["refused"]:
+            print(f"当てない：「{e['text']}」→「{e['replace']}」　理由：{e['why']}")
+        print(f"直した {len(result['applied'])}件　当てない {len(result['refused'])}件" + ("" if args.write else "　（--write を付けると書き込みます）"))
+    return int(bool(result["refused"]))
 
 
 # 送る文の種類。知らない値は、本文から決める
@@ -142,6 +191,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--disable", action="append", default=[], metavar="ID", help="使わないルールの番号。複数可")
     output(p, "github")
     p.set_defaults(func=cmd_check)
+
+    def common(p):
+        p.add_argument("--format", choices=FORMATS)
+        p.add_argument("--audience", choices=AUDIENCES, default="auto")
+
+    p = sub.add_parser("prompt", help="文脈で決まる誤りを AI に読ませる指示文を作る。どの言語モデルにも渡せる")
+    p.add_argument("file", help="- で標準入力")
+    common(p)
+    p.add_argument("--note", action="append", default=[], metavar="FILE", help="場面の注意を書いたファイル。複数可")
+    p.set_defaults(func=cmd_prompt)
+
+    p = sub.add_parser("review", help="道具の指摘と AI の指摘を、1件ずつ確かめて1つの一覧にする")
+    p.add_argument("file", help="- で標準入力")
+    common(p)
+    p.add_argument("--ai", metavar="COMMAND", help="指示文を標準入力で受け、答えを標準出力に出すコマンド。例：'claude -p'")
+    p.add_argument("--answer", metavar="FILE", help="prompt の指示文に対する AI の答え。- で標準入力")
+    p.add_argument("--note", action="append", default=[], metavar="FILE", help="場面の注意を書いたファイル（--ai と一緒に使う）")
+    p.add_argument("--fail-on", choices=["warn", "error", "never"], default="warn")
+    output(p)
+    p.set_defaults(func=cmd_review)
+
+    p = sub.add_parser("apply", help="指摘の一覧の直しを、1件ずつ確かめて当てる")
+    p.add_argument("file")
+    common(p)
+    p.add_argument("--findings", required=True, metavar="FILE", help="review か check の --json の出力。- で標準入力")
+    p.add_argument("--write", action="store_true", help="ファイルを書き換える")
+    output(p, "body")
+    p.set_defaults(func=cmd_apply)
 
     p = sub.add_parser("gate", help="送信前の点検につなぐ形。標準入力の JSON（text と kind）を、止める物と知らせる物に分けて返す")
     p.set_defaults(func=cmd_gate)

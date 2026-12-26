@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import difflib
 import re
 import unicodedata
 from collections import Counter
@@ -67,11 +68,24 @@ def _cut(text: str, spans) -> str:
     return text
 
 
-def compare(before: str, after: str, fmt: str = "text") -> list[dict]:
+def negation_flipped(old: str, new: str) -> bool:
+    """「できません」→「できます」のように、同じ事の否定だけが変わったか。別の言い方に替えた物と、消した物は当たらない。"""
+    count = lambda t: len(NEGATION_RE.findall(POLITE_RE.sub("", t)))
+    if not new or count(old) == count(new):
+        return False
+    words = lambda t: set(re.findall(r"[一-龥々ァ-ヴーA-Za-z]", re.sub(r"[未不非無]", "", t))) - set("負担手間数")
+    a, b = sorted((words(old), words(new)), key=len)
+    if a:
+        return a <= b
+    bare = [NEGATION_RE.sub("", t) for t in (old, new)]
+    return difflib.SequenceMatcher(None, *bare).ratio() >= 0.6
+
+
+def compare(before: str, after: str, fmt: str = "text", negation: bool = True) -> list[dict]:
     """壊れた物の一覧。空なら合格。
 
     level が broken の物は、消えたか増えた値。confirm の物は、否定の数が変わった所で、意味が逆になっていないかを読んで確かめる。
-    直す前の文で指摘された所（社内の言葉や、消してよい一文）は、比べる対象から外す。
+    直す前の文で指摘された所（社内の言葉や、消してよい一文）は、数字と URL などを除いて、比べる対象から外す。
     """
     from .engine import check
 
@@ -82,18 +96,19 @@ def compare(before: str, after: str, fmt: str = "text") -> list[dict]:
     for kind, old in a.items():
         level, added = "broken", []
         if kind == "negation":
-            if a_cut[kind] == b_cut[kind] or old == b[kind]:
+            if not negation or a_cut[kind] == b_cut[kind] or old == b[kind]:
                 continue
             lost, added, level = old, b[kind], "confirm"
         elif kind in ("person", "company", "quote", "katakana"):
             lost = [x for x in dict.fromkeys(a_cut[kind]) if x not in after]
-            if kind == "person":
-                added = [x for x in b[kind] if x not in before]
+            if kind in ("person", "company"):
+                added = [x for x in dict.fromkeys(b[kind]) if x not in before]
         elif kind == "latin":
             lost = [x for x in dict.fromkeys(a_cut[kind]) if x not in b[kind]]
+            added = [x for x in dict.fromkeys(b[kind]) if x not in old]
         else:
-            lost = [x for x in dict.fromkeys(a_cut[kind]) if x not in b[kind]]
-            added = [x for x in dict.fromkeys(b[kind]) if x not in a[kind]]
+            lost = [x for x in dict.fromkeys(old) if x not in b[kind]]
+            added = [x for x in dict.fromkeys(b[kind]) if x not in old]
         if lost or added:
             problems.append({"kind": kind, "label": LABELS[kind], "level": level, "lost": lost, "added": added})
     return problems

@@ -1,21 +1,19 @@
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+RUN = Path(__file__).resolve().parent.parent / "skills" / "kotobazukai" / "scripts" / "run.py"
 CLEAN = "お世話になっております。\n資料をお送りします。ご査収ください。\n"
 ERROR = "お世話になっております。\n弊社が資料をご覧になりました。\n"
 WARN = "お世話になっております。\n資料はご自由にお使いください。\n"
 
 
 def run(*args, stdin=""):
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
-    r = subprocess.run([sys.executable, "-m", "kotobazukai", *args], input=stdin.encode(), capture_output=True, env=env, timeout=30)
+    r = subprocess.run([sys.executable, str(RUN), *args], input=stdin.encode(), capture_output=True, timeout=30)
     return r.returncode, r.stdout.decode(), r.stderr.decode()
 
 
