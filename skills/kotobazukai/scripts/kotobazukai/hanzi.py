@@ -94,6 +94,31 @@ SHOWN_BEFORE_RE = re.compile(r"(?:表記|表示|簡体字?|繁体字?|中国語|
 USED_BEFORE_RE = re.compile(r"[ごお]$")
 USED_AFTER_RE = re.compile(r"(?:し[まてたなよ]|する|すれ|され|させ|でき|いた[しだ]|致し|頂|くださ|下さ|願[いう])")
 
+# 「ご确认ください」「お问い合わせいたします」のように、敬語の形に両側から直に挟まれた語。中国語の表記では、ありえない。
+# 「りんご」「なお」などの終わりの字は、敬語の「ご」「お」ではない
+POLITE_BEFORE_RE = re.compile(r"(?:(?<!りん)(?<!いち)(?<!たま)(?<!だん)(?<!さん)(?<!あな)(?<!物か)ご|(?<!な)お)$")
+POLITE_AFTER_RE = re.compile(
+    r"(?:[いきぎしちみりえけせねべめれ]{1,2}(?:合わ?せ|込み|付け|越し|寄り)?)?"
+    r"(?:くださ[いるりっ]|下さ[いるりっ]|いただ[いきくけ]|頂[いきくけ]|いたし(?=ま)|致し(?=ま)|する|し(?:ます|ました|て)|でき(?:ます|ません|る)|にな(?:り|る|っ)|お?願い(?:いた|致|申|し))")
+# 字や文面そのものを話題にしている文書。誤りの例として、わざと書いている事がある
+ABOUT_WORDS_RE = re.compile(r"簡体|繁体|字体|漢字|中国語|誤字|誤植|誤記|誤変換|誤表|文字化け|原文|文言|表記|(?:^|[（(\s])[誤正][:：）)]|[×✕→⇒]", re.M)
+
+
+def shows_foreign_text(source: str, foreign) -> bool:
+    """字を話題にしているか、外国語の文や語句がそのまま載っている文書か。
+
+    相手の文を「」なしで引いている事があり、直すと引用を変えてしまうので、この文書では断定しない。
+    """
+    if ABOUT_WORDS_RE.search(source):
+        return True
+    for part in re.split(r"[。、，．！？!?：:；;（）()「」『』\s]+", source):
+        if not re.search(r"[ぁ-んァ-ヴ]", part) and any(map(foreign, part)):
+            return True  # かなの無い区切り
+        if any(sum(map(foreign, m.group())) > 1 for m in KANJI_RE.finditer(part)
+               if not (POLITE_BEFORE_RE.search(part[:m.start()]) or POLITE_AFTER_RE.match(part, m.end()))):
+            return True  # 日本で使わない字が続く語句
+    return False
+
 
 def _is_shown(text: str, start: int, run: str) -> bool:
     """中国語の会社名・地名・例として、そのまま示している所か。"""
@@ -131,13 +156,17 @@ def _is_name(text: str, start: int, run: str) -> bool:
     return bool(re.search(r"[一-龥][ 　]$", before)) and len(bare) <= 2 and honor
 
 
-def find(text: str) -> list[tuple[int, int, str | None]]:
-    """(始まり, 終わり, 直し例) の一覧。
+def find(text: str, source: str | None = None) -> list[tuple[int, int, str | None, bool]]:
+    """(始まり, 終わり, 直し例, 日本語への混ざりと断定できるか) の一覧。
+
+    断定するのは、敬語の形に両側から挟まれた語だけ。隣の字が日本語の漢字かどうかでは、混ざりと、
+    中国語の会社名・人名・語句の正しい表記とを見分けられない。
 
     指摘するのは、日本語の語に1字だけ混ざった形と、「ご」「してください」などで日本語の語として使われている形。
     日本で使わない字が続く所は、中国語の会社名や地名の正しい表記と見分けられないので、触らない。
     """
     hits = []
+    certain = not shows_foreign_text(text if source is None else source, is_foreign)
     for m in KANJI_RE.finditer(text):
         run, base = m.group(), m.start()
         bad = [i for i, c in enumerate(run) if is_foreign(c) or c in NAME_OK]
@@ -147,9 +176,10 @@ def find(text: str) -> list[tuple[int, int, str | None]]:
                 continue
             # 漢字の列のうち、当たった字を含む語のあたり（前後1字まで）を示す
             s, e = max(0, bad[0] - 1), min(len(run), bad[-1] + 2)
-            hits.append((base + s, base + e, to_japanese(run[s:e])))
+            polite = len(run) <= 2 and POLITE_BEFORE_RE.search(text[:base]) and POLITE_AFTER_RE.match(text, base + len(run))
+            hits.append((base + s, base + e, to_japanese(run[s:e]), bool(certain and polite)))
             continue
     for w in WORD_RE.finditer(text):
-        if not any(s < w.end() and w.start() < e for s, e, _ in hits) and not SHOWN_AFTER_RE.match(text, w.end()):
-            hits.append((w.start(), w.end(), WORDS[w.group()]))
+        if not any(s < w.end() and w.start() < e for s, e, *_ in hits) and not SHOWN_AFTER_RE.match(text, w.end()):
+            hits.append((w.start(), w.end(), WORDS[w.group()], False))
     return hits

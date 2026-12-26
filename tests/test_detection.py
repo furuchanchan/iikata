@@ -39,14 +39,26 @@ class ForeignKanji(unittest.TestCase):
         for text in ("髙橋様、﨑山様、濵田様、渡邉様、齋藤様、德永様、惠子様", "國學院、慶應義塾、醫學", "比亚迪の車", "深圳市华星电子有限公司の王偉様",
                      "陈 小明様", "担当：张伟", "刘洋と申します。", "ご査収ください。鯖江市・鰺ヶ沢町・彅", "葛󠄀城市"):
             with self.subTest(text=text):
-                self.assertNotIn("A001", ids(text))
+                self.assertFalse({"A001", "A105"} & ids(text))
 
     def test_simplified_is_found_with_place_and_suggestion(self):
         f = check("お世話になっております。\n会议の时间を変更します。")[0]
-        self.assertEqual(("A001", "error", 2, 1, "会议", "「会議」"), (f.rule, f.severity, f.line, f.column, f.text, f.suggestion))
+        self.assertEqual(("A105", "warn", 2, 1, "会议", "日本語の語なら「会議」"), (f.rule, f.severity, f.line, f.column, f.text, f.suggestion))
         for text in ("顾客のご意见", "许可を得ました。", "関連する项目", "您のご意見", "今后の予定", "请ご確認ください。"):
             with self.subTest(text=text):
+                self.assertIn("A105", ids(text))
+
+    def test_only_a_word_inside_a_polite_form_is_an_error(self):
+        for text in ("ご确认ください。", "明日ご连絡いたします。", "お电话いただけますか。", "ご确认をお願いします。ご查收ください。", "お问い合わせください。", "ご览になりました。",
+                     "お世話になっております。\n资料をお送りしますので、ご确认ください。"):
+            with self.subTest(text=text):
                 self.assertIn("A001", ids(text))
+        for text in ("确认してください。", "ご确认のほど、お願いします。", "りんご苹果ください。", "なお华星いたします。", "ご担当刘样ください。",
+                     # 中国語の文や、字の話が載っている文書では、敬語の形でも断定しない
+                     "先方の返信は次のとおりです。\n已收到资料。\nご确认ください。", "ご确认ください。谢谢！", "時间表と会议时间です。ご确认ください。",
+                     "看板の文言は、ご确认ください、でした。", "誤：ご确认ください\n正：ご確認ください", "ご确认ください → ご確認ください", "「请确认」と書かれていました。ご确认ください。"):
+            with self.subTest(text=text):
+                self.assertNotIn("A001", ids(text))
 
     def test_suggestion_table_points_to_japanese_characters(self):
         for a, b in TO_JA.items():

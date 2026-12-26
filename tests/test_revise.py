@@ -74,6 +74,28 @@ class Apply(unittest.TestCase):
         self.assertEqual((TEXT, 1), (lambda r: (r["text"], len(r["refused"])))(apply_findings(TEXT, [f])))
 
 
+class ForeignNames(unittest.TestCase):
+    TEXT = "展示会の资料館で、华东の担当と会います。\n附件をご確認ください。担当の김様です。\n"
+
+    def test_apply_never_changes_letters_that_may_be_a_name(self):
+        findings, _ = merge(self.TEXT, {"findings": []})
+        self.assertEqual({"A105", "A106"}, {f.rule for f in findings})
+        self.assertEqual({None}, {f.replacement for f in findings})
+        # AI が直しを書いても、当てない
+        notes = [{"n": i, "replace": "資料館"} for i in range(1, len(findings) + 1)]
+        findings, rejected = merge(self.TEXT, {"findings": [ai("展示会の资料館で、", "展示会の資料館で、", "R9"), ai("附件をご確認ください。", "資料をご確認ください。", "R9")], "tool": notes})
+        self.assertTrue(rejected)
+        self.assertEqual(self.TEXT, apply_findings(self.TEXT, [f.to_dict() for f in findings])["text"])
+        i = self.TEXT.index("资料")
+        raw = {"rule": "A105", "start": i, "end": i + 2, "text": "资料", "replacement": "資料"}
+        self.assertEqual(self.TEXT, apply_findings(self.TEXT, [raw])["text"])
+
+    def test_a_certain_one_is_fixed(self):
+        text = "资料をお送りします。ご确认ください。"
+        findings, _ = merge(text, {"findings": []})
+        self.assertEqual("资料をお送りします。ご確認ください。", apply_findings(text, [f.to_dict() for f in findings])["text"])
+
+
 class Prompt(unittest.TestCase):
     def test_prompt_has_types_findings_and_text(self):
         p = build_prompt(TEXT, note="短く書く")

@@ -10,9 +10,11 @@ import re
 import shlex
 import subprocess
 import tomllib
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
+from .checks import uncertain_letters
 from .engine import Finding, check
 from .meaning import compare, negation_flipped, values_changed
 
@@ -83,6 +85,8 @@ def why_not(text: str, after: str, old: str, new: str, fmt: str = "text", audien
         return "元より大きく増えている（書いていない事を足した恐れ）"
     if not after.strip():
         return "本文が無くなる"
+    if lost := uncertain_letters(text, fmt) - uncertain_letters(after, fmt) - Counter(after):
+        return f"会社名・人名や外国語の表記かもしれない字が変わる（{'・'.join(lost)}）"
     known = {(f.rule, f.text) for f in check(text, fmt, audience)}
     for f in check(after, fmt, audience):
         if (f.rule, f.text) not in known and f.severity == "error":

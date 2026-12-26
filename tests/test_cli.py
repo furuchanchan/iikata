@@ -80,6 +80,11 @@ class Gate(unittest.TestCase):
         code, r = self.call(text=WARN, kind="mail")
         self.assertEqual((0, []), (code, r["stops"]))
 
+    def test_a_foreign_letter_is_only_a_note(self):
+        code, r = self.call(text="资料をお送りします。", kind="mail")
+        self.assertEqual((0, [], 1), (code, r["stops"], len(r["notes"])))
+        self.assertIn("そのままで構いません", r["notes"][0]["why"])
+
     def test_kind_only_chooses_the_scene(self):
         text = "資料をお送りします！"
         self.assertEqual([], self.call(text=text, kind="dm")[1]["notes"])

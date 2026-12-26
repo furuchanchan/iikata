@@ -20,6 +20,8 @@ FILE_EXT = "xlsx|xlsm|xls|csv|tsv|docx|doc|pptx|ppt|pdf|zip|txt|md|json|ya?ml|ht
 URL_RE = re.compile(r"(?:https?|ftp)://[!-;=?-~一-鿿]+")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PLACEHOLDER_RE = re.compile(r"\{\{[^{}\n]*\}\}|\$\{[^{}\n]*\}|\{[^{}\n\x22':;]{1,40}\}|%[sd]")
+# かぎ括弧でない引用符。中にかぎ括弧がある時は、かぎ括弧の対応を見るために隠さない
+OTHER_QUOTE_RE = re.compile(r"“[^“”「」『』\n]{1,200}”|〝[^〝〟〞「」『』\n]{1,200}[〟〞]|《[^《》「」『』\n]{1,100}》|\"[^\"「」『』\n]{1,200}\"")
 FILENAME_RE = re.compile(rf"[^\s「」『』（）()、。：:\"'<>|{MASK}{MARK}]+\.(?:{FILE_EXT})(?![A-Za-z0-9])", re.I)
 FENCE_RE = re.compile(r"^([ \t]*)(`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]*\2[`~]*[ \t]*$|\Z)", re.S | re.M)
 INLINE_CODE_RE = re.compile(r"(`+)(?!`)[^\n]*?[^`\n]\1(?!`)")
@@ -100,6 +102,7 @@ def build_shadow(text: str, fmt: str = "text", protect: tuple[str, ...] | list[s
         c.mask(re.compile(r"^[ \t]*>[^\n]*$", re.M), "\n")
     for s, e in quote_spans(c.text):
         c.fill(s, e, MASK)
+    c.mask(OTHER_QUOTE_RE)
     for pattern in (URL_RE, EMAIL_RE, PLACEHOLDER_RE, FILENAME_RE, *(re.compile(re.escape(w)) for w in protect)):
         c.mask(pattern)
     marks = c.text

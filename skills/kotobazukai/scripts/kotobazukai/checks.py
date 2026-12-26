@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from . import hanzi
-from .shadow import MARK, MASK, Shadow, quote_spans
+from .shadow import MARK, MASK, Shadow, build_shadow, quote_spans
 
 EMOJI = "\U0001f300-\U0001faff✅❌❎✨❗❓⭐⚠⚡❤"
 EMOJI_RE = re.compile(rf"[{EMOJI}]️?")
@@ -56,17 +57,56 @@ def _sentences(text: str):
 
 
 def foreign_kanji(shadow: Shadow, ctx, fmt):
-    for s, e, ja in hanzi.find(shadow.text):
-        yield s, e, f"「{ja}」" if ja else "", ""
+    for s, e, ja, certain in hanzi.find(shadow.text, shadow.source):
+        if certain:
+            yield s, e, f"「{ja}」" if ja else "", ""
+
+
+def maybe_foreign_kanji(shadow: Shadow, ctx, fmt):
+    # 「」だけの直し例は自動で当たるので、文の形にする
+    for s, e, ja, certain in hanzi.find(shadow.text, shadow.source):
+        if not certain:
+            yield s, e, f"日本語の語なら「{ja}」" if ja else "", ""
+
+
+SCRIPT = "[가-힣ᄀ-ᇿА-Яа-яёЁก-๛؀-ۿ]"
+
+
+def _is_script(ch: str) -> bool:
+    return bool(re.match(SCRIPT, ch))
+
+
+def _scripts(shadow: Shadow):
+    """(始まり, 終わり, 断定できるか)。断定するのは、敬語の形に両側から挟まれた語と、文字化けの記号だけ。"""
+    ja = "ぁ-んァ-ヴー一-龥"
+    certain = not hanzi.shows_foreign_text(shadow.source, _is_script)
+    # 「삼성전자の方」のような外国の会社名は正しい書き方なので、日本語の語の一部として使われている形だけを見る
+    pattern = (rf"�+|(?<=ご){SCRIPT}+|(?<=(?<!な)お){SCRIPT}+|{SCRIPT}+(?=(?:し[まてたな]|する|され|でき|いた[しだ]|くださ|下さ))"
+               rf"|(?<=[一-龥]){SCRIPT}(?=[{ja}])|(?<=[{ja}]){SCRIPT}(?=[一-龥])")
+    for m in re.finditer(pattern, shadow.text):
+        polite = hanzi.POLITE_BEFORE_RE.search(shadow.text[:m.start()]) and hanzi.POLITE_AFTER_RE.match(shadow.text, m.end())
+        yield m.start(), m.end(), bool(certain and (polite or m.group()[0] == "�"))
 
 
 def foreign_script(shadow: Shadow, ctx, fmt):
-    ja = "ぁ-んァ-ヴー一-龥"
-    # 「삼성전자の方」のような外国の会社名は正しい書き方なので、日本語の語の一部として使われている形だけを見る
-    script = "[가-힣ᄀ-ᇿА-Яа-яёЁก-๛؀-ۿ]"
-    pattern = rf"�+|(?<=[ごお]){script}+|{script}+(?=(?:し[まてたな]|する|され|でき|いた[しだ]|くださ|下さ))|(?<=[一-龥]){script}(?=[{ja}])|(?<=[{ja}]){script}(?=[一-龥])"
-    for m in re.finditer(pattern, shadow.text):
-        yield m.start(), m.end(), "", ""
+    for s, e, certain in _scripts(shadow):
+        if certain:
+            yield s, e, "", ""
+
+
+def maybe_foreign_script(shadow: Shadow, ctx, fmt):
+    for s, e, certain in _scripts(shadow):
+        if not certain:
+            yield s, e, "", ""
+
+
+def uncertain_letters(text: str, fmt: str = "text") -> Counter:
+    """外国語の表記かもしれず、直しで変えてはいけない字の数。"""
+    shadow = build_shadow(text, fmt)
+    sure = [(s, e) for s, e, *_ in [*foreign_kanji(shadow, None, fmt), *foreign_script(shadow, None, fmt)]]
+    out = Counter(c for i, c in enumerate(text) if (hanzi.is_foreign(c) or _is_script(c)) and not any(s <= i < e for s, e in sure))
+    out.update(text[s:e] for s, e, *_ in maybe_foreign_kanji(shadow, None, fmt))
+    return out
 
 
 def markdown_residue(shadow: Shadow, ctx, fmt):
@@ -80,8 +120,10 @@ def markdown_residue(shadow: Shadow, ctx, fmt):
 
 def unbalanced_quote(shadow: Shadow, ctx, fmt):
     # 段落をまたぐ引用があるので、文書の全体で対になっていれば正しい
-    pairs = [(o, c) for o, c in ("「」", "『』") if not _balanced(shadow.marks, o, c)]
-    for block in re.finditer(r"(?:[^\n]|\n(?!\n))+", shadow.marks):
+    # 「（「）」のように、記号そのものを示している所は数えない
+    marks = re.sub(r"(?<=[（(])[「」『』](?=[）)])", MASK, shadow.marks)
+    pairs = [(o, c) for o, c in ("「」", "『』") if not _balanced(marks, o, c)]
+    for block in re.finditer(r"(?:[^\n]|\n(?!\n))+", marks):
         for o, c in pairs:
             stack = []
             for m in re.finditer(f"[{o}{c}]", block.group()):
@@ -92,6 +134,9 @@ def unbalanced_quote(shadow: Shadow, ctx, fmt):
                 else:
                     yield block.start() + m.start(), block.start() + m.end(), "", ""
             for i in stack:
+                # 長い引用で、段落ごとに「を付け、最後だけ閉じる書き方
+                if not marks[block.start():block.start() + i].strip() and re.match(rf"\n\s*{o}[^{c}]*{c}。?\s*(?:\n|\Z)", shadow.source[block.end():]):
+                    continue
                 yield block.start() + i, block.start() + i + 1, "", ""
 
 
@@ -147,7 +192,8 @@ def quote_overuse(shadow: Shadow, ctx, fmt):
 
 def _mix(shadow: Shadow, a: str, b: str):
     """2つの呼び方が混ざっている時、少ない方の最初の1か所を返す。"""
-    pos = {w: [m.start() for m in re.finditer(w, shadow.text)] for w in (a, b)}
+    pos = {w: [m.start() for m in re.finditer(w + "(?![殿比])", shadow.text)]  # 御社殿（神社の建物）、当社比
+           for w in (a, b)}
     if not pos[a] or not pos[b]:
         return
     # 呼び方の使い分けを説明している文は対象にしない
@@ -216,7 +262,7 @@ def open_schedule(shadow: Shadow, ctx, fmt):
         yield m.start(), m.end(), "", ""
 
 
-CHECKS = {f.__name__: f for f in (foreign_kanji, foreign_script, markdown_residue, unbalanced_quote, exclamation, emoji,
+CHECKS = {f.__name__: f for f in (foreign_kanji, maybe_foreign_kanji, foreign_script, maybe_foreign_script, markdown_residue, unbalanced_quote, exclamation, emoji,
                                   quote_overuse, mixed_your_company, mixed_our_company, many_requests, thanks_after_apology, open_schedule)}
 
 
