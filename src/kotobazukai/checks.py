@@ -1,0 +1,197 @@
+"""正規表現1本では書けないルール。どれも (始まり, 終わり, 直し例, 理由への追記) を返す。"""
+from __future__ import annotations
+
+import re
+
+from . import hanzi
+from .shadow import MARK, MASK, Shadow, quote_spans
+
+EMOJI = "\U0001f300-\U0001faff✅❌❎✨❗❓⭐⚠⚡❤"
+EMOJI_RE = re.compile(rf"[{EMOJI}]️?")
+FACE_RE = re.compile(r"[（(]笑[）)]|[（(](?:\^[\^_o-]*\^|T_T|;_;|>_<)[^）)\n]{0,3}[）)]|m[（(]_ ?_[）)]m")
+REQUEST_END_RE = re.compile(r"(?:ください(?:ませ|ますよう[^。\n]*)?|幸い(?:です|でございます|に存じます)|幸甚(?:です|に存じます)|お願い(?:でき|いた|致|申し|し)[^。\n]*|(?:ます|ません)(?:でしょうか|か)|存じます|(?:助かり|ありがたく存じ)ます)[ 　]*$")
+_NOT_ASK = r"(?!、?(?:誠に|大変|まことに|本当に)?(?:ありがと|感謝)|まし|ます(?:ので|が|。|よ)|ない(?:方|場合|時|際)|る)"
+TASK_RE = re.compile(
+    rf"(?:[おご][^、。\n\s]{{1,8}}?|[一-龥]{{2}}|て|で)(?:いただ|頂)(?:き{_NOT_ASK}|け{_NOT_ASK}|いて、|きたく|く(?:よう|とともに|と同時に))"
+    r"|(?:[おご][^、。\n\s]{1,8}?|て|で)(?:ください|下さい|くださ[るい])|て(?:もらえ|もらって|ほしい|欲しい)|(?:いただい|頂い)た(?:うえ|上)で|(?:のうえ|の上)、|(?:を|も)お願い")
+JOIN_RE = re.compile(r"あわせて|併せて|加えて|さらに|また、|とともに|と同時に|それと")
+APOLOGY_RE = re.compile(r"(?:申し訳(?:ござい|あり|御座い)ません(?:でした)?|お詫び(?:を)?(?:申し上げ|いたし|致し)ます|失礼(?:いた|致)しました)[^。\n]{0,3}$")
+THANKS_RE = re.compile(r"(?:ありがとうござい(?:ます|ました)|感謝(?:申し上げ|いたし|致し)ます|(?:お礼|御礼)(?:を)?申し上げます)[ 　]*$")
+MINOR_APOLOGY_RE = re.compile(r"(?:返信|返事|連絡|回答)が(?:大変)?(?:遅|おそ)")
+SPECIFIC_THANKS_RE = re.compile(r"ご?指摘|お?知らせ|ご?連絡|お問い合わせ|ご?報告")
+APOLOGY_SUBJECT_RE = re.compile(r"(?m)^件名[ 　]*[:：][^\n]*(?:お詫び|辞退|キャンセル|取り?消し|中止|お断り)")
+CLOSING_RE = re.compile(r"よろしく|宜しく|お願い(?:申し|いた|致|し)|お付き合い")
+ASK_DATE_RE = re.compile(
+    r"(?:ご都合|都合)の(?:よ[いろ]し?い?|良い|いい|つく)[^。\n]{0,14}?(?:日程|日時|お?日にち|日|時間帯?|タイミング|候補)(?!がござ|があり|があれ)[^。\n]{0,12}?(?:お知らせ|お聞かせ|ご教示|ご?連絡|お送り|ご提示|教えて|ご指定)[^。\n]{0,6}"
+    r"|ご(?:希望の(?:日程|日時|日)|予定)を[^。\n]{0,6}(?:お聞かせ|お知らせ|ご教示|ご連絡|教えて)[^。\n]{0,8}"
+    r"|ご都合を(?:お聞かせ|お知らせ|ご教示|ご連絡|教えて)[^。\n]{0,8}"
+    r"|ご?(?:訪問|来社|参加|対応|面談)(?:が)?(?:可能|でき|いただけ)[^。\n]{0,4}(?:日|日時|時間帯?|日程)を[^。\n]{0,14}(?:お聞かせ|お知らせ|ご教示|ご連絡|教えて|挙げて)[^。\n]{0,8}"
+    r"|ご都合(?:は|のほどは)、?(?:いかが|どう)[^。\n]{0,8}"
+    r"|(?:空いて(?:いる|る)|参加(?:可能|できる)な?)(?:日|時間帯?|日程|日時)を[^。\n]{0,10}?(?:教えて|お知らせ|連絡)[^。\n]{0,8}"
+    r"|(?:いつ(?:頃|ごろ)?|何日(?:頃|ごろ)?)(?:が|なら|でしたら)[^。\n]{0,10}?(?:よろしい|ご都合|都合|空いて|いい|良い|お?時間が)[^。\n]{0,10}?(?:でしょうか|ですか|ますか)"
+    r"|(?:日程|日時)(?:は|に関しては|については)[^。\n]{0,6}?(?:お任せ|お まかせ|おまかせ)[^。\n]{0,8}"
+    r"|(?:当方|弊社|こちら|私)は[^。\n]{0,6}いつでも(?:大丈夫|結構|構いません|かまいません|問題|空いて|よい|良い)[^。\n]{0,6}")
+DATE_RE = re.compile(r"\d{1,2}[ ]?月[ ]?\d{1,2}[ ]?日|\d{1,2}[/／]\d{1,2}|(?<![\d年月])\d{1,2}日(?!以内|間|前|後|程度|ほど)|[（(][月火水木金土日][）)]|[月火水木金土日]曜")
+DEADLINE_RE = re.compile(r"(?:[ 　]*[（(][^）)\n]{1,4}[）)])?[ 　]*(?:\d{1,2}[時:：]\d{0,2}分?)?[ 　]*(?:まで|中に|締|必着|付|の(?!午|\d|いずれ|どちら))")
+MD_RULES = (
+    ("太字の記号 **", re.compile(r"\*\*[^*\n]+\*\*|(?<![\d*])\*\*(?=[一-龥ぁ-んァ-ヴ「【])")),
+    ("見出しの記号 #", re.compile(r"^#{1,6} (?=\S)", re.M)),
+    ("表の記号 |", re.compile(r"^\|?[ ]*:?-{3,}:?[ ]*\|[-| :]*$", re.M)),
+    ("リンクの記号 []()", re.compile(rf"\[[^\]\n]+\]\({MASK}+\)")),
+)
+
+
+def _sentences(text: str):
+    """文の範囲。行の折り返しではつなげ、句点・空行・箇条書きで切る。"""
+    for m in re.finditer(r"(?:[^。！？!?\n]|\n(?![\s\n]|\Z))+", text):
+        body = m.group()
+        lead = len(body) - len(body.lstrip())
+        if body.strip():
+            yield m.start() + lead, m.start() + len(body.rstrip()), body.strip()
+
+
+def foreign_kanji(shadow: Shadow, ctx, fmt):
+    for s, e, ja in hanzi.find(shadow.text):
+        yield s, e, f"「{ja}」" if ja else "", ""
+
+
+def foreign_script(shadow: Shadow, ctx, fmt):
+    ja = "ぁ-んァ-ヴー一-龥"
+    pattern = rf"�+|[가-힣ᄀ-ᇿ]+(?=[ぁ-ん])|(?<=[ぁ-ん])[가-힣]+|(?<=[{ja}])[А-Яа-яёЁ]{{2,}}|[А-Яа-яёЁ]{{2,}}(?=[{ja}])|[ก-๛]+(?=[{ja}])|(?<=[{ja}])[ก-๛]+|(?<=[{ja}])[؀-ۿ]+"
+    for m in re.finditer(pattern, shadow.text):
+        yield m.start(), m.end(), "", ""
+
+
+def markdown_residue(shadow: Shadow, ctx, fmt):
+    if fmt != "text":
+        return
+    for label, pattern in MD_RULES:
+        hits = list(pattern.finditer(shadow.marks))
+        if hits:
+            m = hits[0]
+            yield m.start(), m.end(), "", f"（{label}：{len(hits)}か所）"
+
+
+def unbalanced_quote(shadow: Shadow, ctx, fmt):
+    for block in re.finditer(r"(?:[^\n]|\n(?!\n))+", shadow.marks):
+        for o, c in ("「」", "『』"):
+            stack = []
+            for m in re.finditer(f"[{o}{c}]", block.group()):
+                if m.group() == o:
+                    stack.append(m.start())
+                elif stack:
+                    stack.pop()
+                else:
+                    yield block.start() + m.start(), block.start() + m.end(), "", ""
+            for i in stack:
+                yield block.start() + i, block.start() + i + 1, "", ""
+
+
+def exclamation(shadow: Shadow, ctx, fmt):
+    hits = list(re.finditer(r"(?<=[ぁ-んァ-ヴー一-龥）)」])[！!]+", shadow.marks))
+    double = [m for m in hits if len(m.group()) > 1]
+    if hits and ctx.external and not ctx.chat:
+        yield hits[0].start(), hits[0].end(), "「。」", f"（{len(hits)}か所）"
+    elif double and ctx.external:
+        yield double[0].start(), double[0].end(), "「。」", f"（{len(double)}か所）"
+
+
+def emoji(shadow: Shadow, ctx, fmt):
+    hits = sorted([*EMOJI_RE.finditer(shadow.marks), *FACE_RE.finditer(shadow.marks)], key=lambda m: m.start())
+    lead = re.findall(rf"(?m)^[ \t　]*(?:[-*・][ \t]*|#+[ ]*|\*\*)?[{EMOJI}]", shadow.marks)
+    if hits and ((ctx.external and not ctx.chat) or len(lead) >= 2):
+        yield hits[0].start(), hits[0].end(), "", f"（{len(hits)}か所）"
+
+
+def quote_overuse(shadow: Shadow, ctx, fmt):
+    text = shadow.source
+    spans = []
+    for s, e in quote_spans(text):
+        inner, after = text[s + 1:e - 1], text[e:e + 6]
+        if len(inner) > 10 or re.search(r"[。、\n]|様", inner):
+            continue
+        if re.match(r"と(?:い|記|書|入|表|選|呼|の|あ|し|申)|(?:ボタン|画面|欄|タブ|メニュー|シート|フォルダ|プラン|ページ|機能|アプリ|サービス|の(?:ボタン|画面|欄|項目|シート|件|資料))|[（(]|を(?:押|選|開|クリック)|から", after):
+            continue
+        spans.append((s, e, inner))
+    if len({x[2] for x in spans}) >= 5 and len(text) / len(spans) <= 80:
+        s, e, inner = spans[0]
+        yield s, e, "", f"（{len(spans)}か所）"
+
+
+def _mix(shadow: Shadow, a: str, b: str):
+    """2つの呼び方が混ざっている時、少ない方の最初の1か所を返す。"""
+    pos = {w: [m.start() for m in re.finditer(w, shadow.text)] for w in (a, b)}
+    if not pos[a] or not pos[b]:
+        return
+    # 呼び方の使い分けを説明している文は対象にしない
+    if re.search(rf"(?:{a}|{b})[^。\n]{{0,12}}(?:書き言葉|話し言葉|使い分け|口頭|書面で)|(?:書き言葉|話し言葉|口頭|書面で)[^。\n]{{0,12}}(?:{a}|{b})", shadow.text):
+        return
+    minor, major = sorted((a, b), key=lambda w: (len(pos[w]), -pos[w][0]))
+    s = pos[minor][0]
+    line = shadow.text.count("\n", 0, pos[major][0]) + 1
+    yield s, s + len(minor), f"「{major}」", f"（{major}：{len(pos[major])}か所・最初は{line}行目、{minor}：{len(pos[minor])}か所）"
+
+
+def mixed_your_company(shadow: Shadow, ctx, fmt):
+    yield from _mix(shadow, "貴社", "御社")
+
+
+def mixed_our_company(shadow: Shadow, ctx, fmt):
+    if ctx.external:
+        yield from _mix(shadow, "弊社", "当社")
+
+
+def many_requests(shadow: Shadow, ctx, fmt):
+    for s, e, body in _sentences(shadow.text):
+        if not REQUEST_END_RE.search(body):
+            continue
+        tasks = list(TASK_RE.finditer(body))
+        if len(tasks) >= 3 or (len(tasks) == 2 and JOIN_RE.search(body) and len(re.findall(r"を|も(?=お|ご)", body)) >= 2):
+            yield s, e, "", f"（頼み事が{len(tasks)}つ）"
+
+
+def thanks_after_apology(shadow: Shadow, ctx, fmt):
+    items = list(_sentences(shadow.text))
+    main = bool(APOLOGY_SUBJECT_RE.search(shadow.source))
+    sorry = [i for i, x in enumerate(items) if APOLOGY_RE.search(x[2])]
+    if not sorry:
+        return
+    for i, (s, e, body) in enumerate(items):
+        if i <= sorry[0] or not THANKS_RE.search(body):
+            continue
+        rest = [x[2] for x in items[i + 1:]]
+        last = not any(re.search(r"(?:ます|です|ください|ません|でした)$", r) and not CLOSING_RE.search(r) for r in rest)
+        after = (i - 1) in sorry
+        presumes = after and re.search(r"ご?(?:理解|了承|容赦|寛容|辛抱|海容)", body)
+        near = any(0 < i - k <= 4 and not MINOR_APOLOGY_RE.search(items[k][2]) for k in sorry)
+        generic = after and re.search(r"いつも|日頃|平素|ご愛顧|ご利用", body)
+        if presumes or generic or (last and (after or main or near) and not SPECIFIC_THANKS_RE.search(body)):
+            yield s, e, "", ""
+
+
+def _line_of(text: str, i: int) -> str:
+    s = max(text.rfind(c, 0, i) for c in "。\n") + 1
+    e = min((p for c in "。\n" if (p := text.find(c, i)) >= 0), default=len(text))
+    return text[s:e]
+
+
+def open_schedule(shadow: Shadow, ctx, fmt):
+    text = shadow.text
+    dates = [m for m in DATE_RE.finditer(text) if not DEADLINE_RE.match(text, m.end())]
+    offered = [m for m in dates if re.search(r"いかが|候補|可能|都合|空いて|でしょうか|お願い|伺|[時:：]", _line_of(text, m.start()))]
+    if len(dates) >= 2 or offered or re.search(r"候補日|候補日時|(?:以下|下記|次)の(?:日程|日時|候補|いずれ|中)|いずれか|(?:来週|再来週|今週)の?(?:前半|後半|中)|\d月中|[上中下]旬|日程調整(?:ページ|URL|リンク)", text):
+        return
+    for m in ASK_DATE_RE.finditer(text):
+        if re.match("ご都合[をは]", m.group()) and DATE_RE.search(text):
+            continue  # 決まった日の都合を聞いている
+        if m.group().startswith("ご希望") and not re.search(r"打ち?合わせ|面談|訪問|伺|お時間|お目にかか|会議|ミーティング|日程", text):
+            continue  # 配達や予約の申し込み
+        yield m.start(), m.end(), "", ""
+
+
+CHECKS = {f.__name__: f for f in (foreign_kanji, foreign_script, markdown_residue, unbalanced_quote, exclamation, emoji,
+                                  quote_overuse, mixed_your_company, mixed_our_company, many_requests, thanks_after_apology, open_schedule)}
+
+
+def run(name: str, shadow: Shadow, ctx, fmt: str):
+    return CHECKS[name](shadow, ctx, fmt)

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kotobazukai"
+version = "0.1.0"
+description = "日本語のビジネス文の、言葉遣いの誤りとモデルの日本語の崩れを見つける道具（CLI / Agent Skill / MCP）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "TechWorker Inc." }]
+keywords = ["japanese", "keigo", "business-writing", "linter", "llm", "agent-skill", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Natural Language :: Japanese",
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Processing :: Linguistic",
+]
+dependencies = []
+
+[project.scripts]
+kotobazukai = "kotobazukai.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kotobazukai"]
