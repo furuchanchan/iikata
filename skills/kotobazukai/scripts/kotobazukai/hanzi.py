@@ -19,13 +19,18 @@ TRADITIONAL = set("們嗎這您呢吧")
 WORDS = {"附件": "添付ファイル・添付資料", "貴司": "貴社", "今后": "今後", "以后": "以後", "最后": "最後", "前后": "前後", "其后": "その後",
          "机会": "機会", "机能": "機能", "机器": "機器", "机種": "機種", "信息": "情報", "視頻": "動画", "没有": "ありません",
          "很好": "とても良い", "如果": "もし", "收到": "受け取り", "尽快": "できるだけ早く", "届時": "その際", "及時": "速やかに", "安排": "手配", "謝謝": "ありがとうございます"}
-WORD_RE = re.compile("|".join(WORDS))
+# 「監視頻度」「普及時期」「保安排水」のように、日本語の語の切れ目をまたいで同じ並びになる物があるので、
+# 語の頭から始まる時だけを見る。「貴司」は人名（たかし）にもあるので、助詞が続く時だけ
+WORD_RE = re.compile(
+    r"(?<![一-龥々])(?:貴司(?=[のにへ]|から|より)|(?:届時|及時)(?![一-龥々])|附件(?![一-龥々0-9０-９])|机会(?![議場社])|視頻(?![度繁])"
+    + "".join(f"|{w}" for w in WORDS if w not in ("貴司", "届時", "及時", "附件", "机会", "視頻", "今后", "以后", "最后", "前后", "其后"))
+    + r")|(?:今后|以后|最后|前后|其后)(?!妃)")
 
 # 会社名・人名として出る時は触らない
 COMPANY_RE = re.compile(r"有限公司|公司|集团|集團|股份|控股")
 BRANDS = ("华为", "腾讯", "联想", "小米", "比亚迪", "京东", "宁德时代", "字节跳动", "美团", "中兴", "阿里", "网易", "滴滴", "海尔", "长城", "广汽", "吉利", "蔚来", "理想", "顺丰", "拼多多", "微信", "支付宝", "淘宝", "抖音", "小红书", "钉钉", "飞书")
 SURNAMES = set("张刘陈杨赵黄吴孙马罗郑谢韩冯邓许叶苏卢贾谭陆韦邹钱严汤龙钟顾贺龚孟邵万龙段雷侯尹黎易常乔赖文庄葛颜倪鲁颜俞颖齐伍颜项关聂阎蒋闫魏吕华祝")
-NOT_NAMES = ("许可", "顾客", "谢意", "谢罪", "马上", "严重", "严格", "钱款", "关于", "关系", "关联", "华丽", "项目", "齐全", "万一", "文书", "常规")
+NOT_NAMES = ("许可", "韩国", "顾客", "谢意", "谢罪", "马上", "严重", "严格", "钱款", "关于", "关系", "关联", "华丽", "项目", "齐全", "万一", "文书", "常规")
 HONORIFIC_RE = re.compile(r"[ 　]?[一-龥]{0,3}?[ 　]?(?:様|さま|さん|氏|殿|先生|部長|課長|社長|総経理|と申し|です。)")
 NAME_BEFORE_RE = re.compile(r"(?:担当|氏名|名前|代表|責任者|連絡先|董事長|総経理)(?:者)?(?:は|：|:|の)?[ 　]*$")
 
@@ -74,6 +79,42 @@ def to_japanese(word: str) -> str | None:
     return None if any(is_foreign(c) for c in out) else out
 
 
+# 地名。1字だけ日本で使わない字が入る物があり、字の数では日本語への混ざりと見分けられない
+PLACES = re.compile("|".join((
+    "广州", "广东", "广西", "深圳", "东莞", "苏州", "杭州", "无锡", "宁波", "厦门", "青岛", "济南", "郑州", "长沙", "长春", "沈阳", "贵阳", "贵州", "兰州", "南宁",
+    "云南", "陕西", "江苏", "辽宁", "黑龙江", "宁夏", "澳门", "台湾", "重庆", "石家庄", "浦东", "长江", "黄浦", "连云港", "镇江", "扬州", "绍兴", "义乌", "张家港", "张江",
+    "临沂", "马鞍山", "芜湖", "烟台", "潍坊", "龙岗", "罗湖", "顺德", "萧山", "滨江", "滨海", "华东", "华南", "华北", "华中", "台州", "温州", "惠州", "常熟", "昆山", "嘉兴")))
+ORG_END_RE = re.compile(r"(?:银行|证券|科技|电子|电器|机械|汽车|医院|学院|大学|大厦|酒店|机场|实业|制造|贸易|物流|能源|化工|材料|集成|光电|软件|网络|保险|[省市区县镇乡路街])$")
+# 敬称が無くても人名と見てよい、語の頭にはまず来ない姓
+CLEAR_SURNAMES = set("刘陈杨赵吴孙郑冯邓苏卢贾谭韦邹龚邵倪颜蒋闫吕魏张")
+# 字そのものや、中国語での書き方を示している所
+SHOWN_AFTER_RE = re.compile(r"[」』）)\"”]?(?:と|の|は|という|といった)?[^。\n]{0,6}(?:表記|表示|表します|簡体|繁体|中国語|漢字|字体|と書|と読)")
+SHOWN_BEFORE_RE = re.compile(r"(?:表記|表示|簡体字?|繁体字?|中国語|中文|現地名|現地語|正式名称|社名|会社名|地名|住所|所在地|宛先|宛名)[^。\n]{0,10}$")
+# 日本語の文の部品として使われている印。外国語の表記には付かない
+USED_BEFORE_RE = re.compile(r"[ごお]$")
+USED_AFTER_RE = re.compile(r"(?:し[まてたなよ]|する|すれ|され|させ|でき|いた[しだ]|致し|頂|くださ|下さ|願[いう])")
+
+
+def _is_shown(text: str, start: int, run: str) -> bool:
+    """中国語の会社名・地名・例として、そのまま示している所か。"""
+    end = start + len(run)
+    line_start = text.rfind("\n", 0, start) + 1
+    before, after = text[line_start:start], text[end:end + 16].split("\n")[0]
+    if PLACES.search(run) or (len(run) >= 4 and ORG_END_RE.search(run)):
+        return True
+    if run[0] in CLEAR_SURNAMES and 2 <= len(run) <= 3:
+        return True
+    if before[-1:] in ("（", "(") and after[:1] in ("）", ")"):  # 広州（广州）
+        return True
+    if len(run) == 1 and (before[-1:] in ("・", "、", "「", "/") or after[:1] in ("・", "、", "」", "/")):
+        return True
+    if SHOWN_AFTER_RE.match(after) or SHOWN_BEFORE_RE.search(before):
+        return True
+    line_end = text.find("\n", start)
+    line = text[line_start:len(text) if line_end < 0 else line_end]
+    return not re.search(r"[ぁ-んァ-ヴ]", line) and sum(map(is_foreign, line)) >= 2  # 中国語だけの行
+
+
 def _is_name(text: str, start: int, run: str) -> bool:
     if COMPANY_RE.search(run) or any(b in run for b in BRANDS):
         return True
@@ -82,7 +123,7 @@ def _is_name(text: str, start: int, run: str) -> bool:
         return False
     honor = bool(re.search(r"(?:様|殿|氏|先生)$", run)) or bool(HONORIFIC_RE.match(after))
     bare = re.sub(r"(?:様|殿|氏|先生|部長|課長|社長)+$", "", run)
-    if honor and len(bare) <= 4 and (bare[:1] in SURNAMES or all(c in NAME_OK or not is_foreign(c) for c in bare)):
+    if honor and len(bare) <= 4 and not re.search(r"[者人先位元長]$", bare):
         return True
     # 「担当：张伟」「王 磊」のように、敬称なしで名前だけが置かれている形
     if len(bare) <= 3 and bare[:1] in SURNAMES and NAME_BEFORE_RE.search(before):
@@ -91,18 +132,24 @@ def _is_name(text: str, start: int, run: str) -> bool:
 
 
 def find(text: str) -> list[tuple[int, int, str | None]]:
-    """(始まり, 終わり, 直し例) の一覧。続いた漢字は1つにまとめる。"""
+    """(始まり, 終わり, 直し例) の一覧。
+
+    指摘するのは、日本語の語に1字だけ混ざった形と、「ご」「してください」などで日本語の語として使われている形。
+    日本で使わない字が続く所は、中国語の会社名や地名の正しい表記と見分けられないので、触らない。
+    """
     hits = []
     for m in KANJI_RE.finditer(text):
         run, base = m.group(), m.start()
         bad = [i for i, c in enumerate(run) if is_foreign(c) or c in NAME_OK]
-        if bad and _is_name(text, base, run):
-            continue
         if bad:
+            used = USED_BEFORE_RE.search(text[max(0, base - 1):base]) or USED_AFTER_RE.match(text, base + len(run))
+            if _is_name(text, base, run) or not used and (len(bad) > 1 or _is_shown(text, base, run)):
+                continue
             # 漢字の列のうち、当たった字を含む語のあたり（前後1字まで）を示す
             s, e = max(0, bad[0] - 1), min(len(run), bad[-1] + 2)
             hits.append((base + s, base + e, to_japanese(run[s:e])))
             continue
-        for w in WORD_RE.finditer(run):
-            hits.append((base + w.start(), base + w.end(), WORDS[w.group()]))
+    for w in WORD_RE.finditer(text):
+        if not any(s < w.end() and w.start() < e for s, e, _ in hits) and not SHOWN_AFTER_RE.match(text, w.end()):
+            hits.append((w.start(), w.end(), WORDS[w.group()]))
     return hits

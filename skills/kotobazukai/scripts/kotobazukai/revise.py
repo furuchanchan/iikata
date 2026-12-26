@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .engine import Finding, check
-from .meaning import compare, negation_flipped
+from .meaning import compare, negation_flipped, values_changed
 
 TYPES_FILE = Path(__file__).parent / "reading" / "types.toml"
 
@@ -75,6 +75,8 @@ def why_not(text: str, after: str, old: str, new: str, fmt: str = "text", audien
     changed = compare(text, after, fmt, negation=False)
     if negation_flipped(old, new):
         return "否定が逆になる"
+    if moved := values_changed(old, new):  # 同じ数字が本文の別の所に残っていても、この所から消えたら当てない
+        return moved
     if changed:
         return "、".join(f"{p['label']}が変わる（消えた：{'・'.join(p['lost']) or 'なし'}／増えた：{'・'.join(p['added']) or 'なし'}）" for p in changed)
     if len(new) > len(old) * 1.5 + 30:

@@ -114,5 +114,27 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(2, run("review", str(doc))[0])
 
 
+class ValuesAtTheSpot(unittest.TestCase):
+    TEXT = "10月5日に3名で伺います。\n3件のお願いがあり、来週火曜にお電話いたしますので、必ずご対応ください。\n10月5日の件、お一人でご準備いただく必要はありません。\n"
+
+    def replacement(self, old, new):
+        findings, rejected = merge(self.TEXT, {"findings": [ai(old, new)]})
+        found = [f for f in findings if f.source == "ai"]
+        self.assertEqual(1, len(found))
+        return found[0].replacement, rejected
+
+    def test_a_number_or_date_that_is_also_elsewhere_must_not_vanish(self):
+        for old, new in (("10月5日の件、", ""), ("10月5日に3名で伺います。", "10月5日に伺います。"), ("来週火曜にお電話いたしますので、必ずご対応ください。", "お電話いたします。"),
+                         ("3件のお願いがあり、", "お願いがあり、"), ("必ずご対応ください", "次の3点をご対応ください")):
+            with self.subTest(old=old, new=new):
+                kept, rejected = self.replacement(old, new)
+                self.assertIsNone(kept)
+                self.assertIn("数字・日時が変わる", rejected[0]["why"])
+
+    def test_the_same_value_written_another_way_is_kept(self):
+        for old, new in (("3名で伺います", "3人で参ります"), ("必ずご対応ください", "ご対応いただけますと幸いです")):
+            self.assertEqual(new, self.replacement(old, new)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

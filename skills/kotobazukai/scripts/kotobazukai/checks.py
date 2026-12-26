@@ -62,7 +62,9 @@ def foreign_kanji(shadow: Shadow, ctx, fmt):
 
 def foreign_script(shadow: Shadow, ctx, fmt):
     ja = "ぁ-んァ-ヴー一-龥"
-    pattern = rf"�+|[가-힣ᄀ-ᇿ]+(?=[ぁ-ん])|(?<=[ぁ-ん])[가-힣]+|(?<=[{ja}])[А-Яа-яёЁ]{{2,}}|[А-Яа-яёЁ]{{2,}}(?=[{ja}])|[ก-๛]+(?=[{ja}])|(?<=[{ja}])[ก-๛]+|(?<=[{ja}])[؀-ۿ]+"
+    # 「삼성전자の方」のような外国の会社名は正しい書き方なので、日本語の語の一部として使われている形だけを見る
+    script = "[가-힣ᄀ-ᇿА-Яа-яёЁก-๛؀-ۿ]"
+    pattern = rf"�+|(?<=[ごお]){script}+|{script}+(?=(?:し[まてたな]|する|され|でき|いた[しだ]|くださ|下さ))|(?<=[一-龥]){script}(?=[{ja}])|(?<=[{ja}]){script}(?=[一-龥])"
     for m in re.finditer(pattern, shadow.text):
         yield m.start(), m.end(), "", ""
 
@@ -77,8 +79,10 @@ def markdown_residue(shadow: Shadow, ctx, fmt):
 
 
 def unbalanced_quote(shadow: Shadow, ctx, fmt):
+    # 段落をまたぐ引用があるので、文書の全体で対になっていれば正しい
+    pairs = [(o, c) for o, c in ("「」", "『』") if not _balanced(shadow.marks, o, c)]
     for block in re.finditer(r"(?:[^\n]|\n(?!\n))+", shadow.marks):
-        for o, c in ("「」", "『』"):
+        for o, c in pairs:
             stack = []
             for m in re.finditer(f"[{o}{c}]", block.group()):
                 if m.group() == o:
@@ -89,6 +93,15 @@ def unbalanced_quote(shadow: Shadow, ctx, fmt):
                     yield block.start() + m.start(), block.start() + m.end(), "", ""
             for i in stack:
                 yield block.start() + i, block.start() + i + 1, "", ""
+
+
+def _balanced(text: str, o: str, c: str) -> bool:
+    depth = 0
+    for m in re.finditer(f"[{o}{c}]", text):
+        depth += 1 if m.group() == o else -1
+        if depth not in (0, 1):  # 閉じ忘れが2つ重なって数だけ合う形は、対と見ない
+            return False
+    return depth == 0
 
 
 def exclamation(shadow: Shadow, ctx, fmt):

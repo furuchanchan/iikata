@@ -29,6 +29,11 @@ class Compare(unittest.TestCase):
         self.assertEqual({}, kinds("お世話になっております。事前のご準備は不要です。10時に伺います。", "お世話になっております。10時に伺います。"))
         self.assertEqual({}, kinds("弊社とのMTGの件です。貴社に伺います。", "弊社との打ち合わせの件です。貴社に伺います。"))
 
+    def test_a_lost_unit_or_day_asks_for_confirmation(self):
+        self.assertEqual({"number": "confirm"}, kinds("3名で伺います。資料は3件です。", "伺います。資料は3件です。"))
+        self.assertEqual({"number": "confirm"}, kinds("来週火曜に伺います。", "伺います。"))
+        self.assertEqual({}, kinds("本日中に、水曜日まで、2名で", "今日中に、水曜まで、2人で"))
+
 
 if __name__ == "__main__":
     unittest.main()
