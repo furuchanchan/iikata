@@ -1,0 +1,45 @@
+{
+ "judged": {
+  "全部": {
+   "n": 8,
+   "A": 5.62,
+   "B": 3.38,
+   "C": 5.25,
+   "by_judge": {
+    "claude": {
+     "A": 45,
+     "B": 27,
+     "C": 42
+    }
+   },
+   "C<B": 0,
+   "C>B": 7,
+   "p": 0.0156
+  }
+ },
+ "broken_values": {
+  "B": {
+   "Q2": [
+    {
+     "kind": "company",
+     "label": "会社名",
+     "level": "broken",
+     "lost": [
+      "株式会社ミヤコ樹脂様"
+     ],
+     "added": []
+    }
+   ]
+  },
+  "C": {}
+ },
+ "tool_count_reference_only": {
+  "A": 0,
+  "B": 0,
+  "C": 0
+ },
+ "changed_chars_ratio": {
+  "B": 0.233,
+  "C": 0.016
+ }
+}

@@ -1,0 +1,184 @@
+{
+ "Q1": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "Q2": {
+  "applied": [],
+  "refused": [],
+  "rejected": [
+   {
+    "rule": "R5",
+    "text": "納品が遅れ、申し訳ございません。ご理解いただき、ありがとうございます。",
+    "reason": "読み手が「納品が遅れ」という事実を報告した後、そのすぐ後に「ご理解いただき、ありがとうございます」という感謝を置いている。これは、相手が実際に理解してくれた前提に過ぎず、誤りに該当する。",
+    "replace": "納品が遅れ、申し訳ございません。",
+    "why": "元の字が本文に無い"
+   }
+  ],
+  "left": []
+ },
+ "Q3": {
+  "applied": [],
+  "refused": [],
+  "rejected": [
+   {
+    "rule": "R7",
+    "text": "いつなら大丈夫ですか。",
+    "reason": "書き手が会う用件を頼んでいるのに、候補の日時も時期も出さず、相手に日程を決めさせている",
+    "replace": "来週の火曜か水曜の午後はいかがでしょうか。",
+    "why": "元の字が本文に無い"
+   }
+  ],
+  "left": []
+ },
+ "Q4": {
+  "applied": [
+   {
+    "rule": "R3",
+    "text": "棚卸し時間は平均6時間から4時間に短縮されました。",
+    "replace": "棚卸し時間は平均6時間から4時間に短縮される見込みです。"
+   }
+  ],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "Q5": {
+  "applied": [],
+  "refused": [],
+  "rejected": [
+   {
+    "rule": "R4",
+    "text": "当社の販売ポリシー上、500個以上という条件に該当する注文につきましては、価格の変更を原則として承っておりません。",
+    "reason": "自社の販売ポリシーを相手に説明しているが、取引先への文として社内の規則や利益を直接持ち出し、相手を売り先として数える表現に該当。",
+    "replace": "当社の販売ポリシー上、500個以上という条件に該当する注文につきましては、価格の変更を原則として承っておりません。",
+    "why": "直す前と後が同じ"
+   }
+  ],
+  "left": []
+ },
+ "Q6": {
+  "applied": [],
+  "refused": [],
+  "rejected": [
+   {
+    "rule": "R3",
+    "text": "たいした手間ではないと思いますので、今日中に返送してください。",
+    "reason": "だれの何を、どう決めつけているか",
+    "replace": "恐れ入りますが、今日中にご返送いただけますと幸いです。",
+    "why": "元の字が本文に無い"
+   }
+  ],
+  "left": []
+ },
+ "Q7": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "Q8": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C1": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C2": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C3": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C4": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C5": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C6": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C7": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "C8": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G1": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G2": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G3": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G4": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G5": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G6": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G7": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ },
+ "G8": {
+  "applied": [],
+  "refused": [],
+  "rejected": [],
+  "left": []
+ }
+}

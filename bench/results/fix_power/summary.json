@@ -1,0 +1,148 @@
+{
+ "judged": {
+  "全部": {
+   "n": 24,
+   "A": 2.25,
+   "B": 2.42,
+   "C": 2.29,
+   "by_judge": {
+    "claude": {
+     "A": 54,
+     "B": 58,
+     "C": 55
+    }
+   },
+   "C<B": 6,
+   "C>B": 2,
+   "p": 0.2891
+  },
+  "qwen": {
+   "n": 8,
+   "A": 5.38,
+   "B": 5.5,
+   "C": 5.5,
+   "by_judge": {
+    "claude": {
+     "A": 43,
+     "B": 44,
+     "C": 44
+    }
+   },
+   "C<B": 3,
+   "C>B": 2,
+   "p": 1.0
+  },
+  "claude": {
+   "n": 8,
+   "A": 0.38,
+   "B": 0.5,
+   "C": 0.38,
+   "by_judge": {
+    "claude": {
+     "A": 3,
+     "B": 4,
+     "C": 3
+    }
+   },
+   "C<B": 1,
+   "C>B": 0,
+   "p": 1.0
+  },
+  "gpt": {
+   "n": 8,
+   "A": 1.0,
+   "B": 1.25,
+   "C": 1.0,
+   "by_judge": {
+    "claude": {
+     "A": 8,
+     "B": 10,
+     "C": 8
+    }
+   },
+   "C<B": 2,
+   "C>B": 0,
+   "p": 0.5
+  }
+ },
+ "broken_values": {
+  "B": {
+   "Q1": [
+    {
+     "kind": "company",
+     "label": "会社名",
+     "level": "broken",
+     "lost": [
+      "株式会社ミナト精工"
+     ],
+     "added": []
+    }
+   ],
+   "Q3": [
+    {
+     "kind": "company",
+     "label": "会社名",
+     "level": "broken",
+     "lost": [
+      "有限会社タチバナ紙工様"
+     ],
+     "added": []
+    },
+    {
+     "kind": "person",
+     "label": "人名",
+     "level": "broken",
+     "lost": [
+      "紙工"
+     ],
+     "added": []
+    }
+   ],
+   "C4": [
+    {
+     "kind": "number",
+     "label": "数字・日時",
+     "level": "broken",
+     "lost": [
+      "1"
+     ],
+     "added": []
+    }
+   ],
+   "C7": [
+    {
+     "kind": "number",
+     "label": "数字・日時",
+     "level": "broken",
+     "lost": [
+      "2"
+     ],
+     "added": []
+    }
+   ],
+   "G8": [
+    {
+     "kind": "number",
+     "label": "数字・日時",
+     "level": "broken",
+     "lost": [
+      "一人"
+     ],
+     "added": [
+      "1"
+     ]
+    }
+   ]
+  },
+  "C": {}
+ },
+ "tool_count_reference_only": {
+  "A": 2,
+  "B": 3,
+  "C": 2
+ },
+ "changed_chars_ratio": {
+  "B": 0.082,
+  "C": 0.001
+ }
+}

@@ -1,0 +1,27 @@
+# PR で変わった Markdown / HTML / テキストを調べ、当たった行に注釈を付ける見本。
+# 自分のリポジトリの .github/workflows/ に写し、OWNER を公開先に替える。
+name: kotobazukai
+on:
+  pull_request:
+    paths: ["**.md", "**.html", "**.txt"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/OWNER/kotobazukai@v0.1.0"
+      - name: Check changed files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --name-only -z --diff-filter=ACMR "$BASE_SHA"...HEAD -- '*.md' '*.html' '*.txt' > changed
+          if [ ! -s changed ]; then echo "対象のファイルはありません"; exit 0; fi
+          # 止めるのは「誤り」だけ。「注意」は注釈だけを付ける
+          xargs -0 kotobazukai check --output github --fail-on error -- < changed
