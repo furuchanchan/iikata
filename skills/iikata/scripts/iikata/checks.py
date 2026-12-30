@@ -191,7 +191,7 @@ def quote_overuse(shadow: Shadow, ctx, fmt):
 
 
 def _mix(shadow: Shadow, a: str, b: str):
-    """2つの呼び方が混ざっている時、少ない方の最初の1か所を返す。"""
+    """2つの呼び方が混ざっている時、少ない方の最初の1か所を返す。同じ数なら、書面でふつう使う a にそろえる。"""
     pos = {w: [m.start() for m in re.finditer(w + "(?![殿比])", shadow.text)]  # 御社殿（神社の建物）、当社比
            for w in (a, b)}
     if not pos[a] or not pos[b]:
@@ -199,7 +199,7 @@ def _mix(shadow: Shadow, a: str, b: str):
     # 呼び方の使い分けを説明している文は対象にしない
     if re.search(rf"(?:{a}|{b})[^。\n]{{0,12}}(?:書き言葉|話し言葉|使い分け|口頭|書面で)|(?:書き言葉|話し言葉|口頭|書面で)[^。\n]{{0,12}}(?:{a}|{b})", shadow.text):
         return
-    minor, major = sorted((a, b), key=lambda w: (len(pos[w]), -pos[w][0]))
+    minor, major = sorted((a, b), key=lambda w: (len(pos[w]), w == a))
     s = pos[minor][0]
     line = shadow.text.count("\n", 0, pos[major][0]) + 1
     yield s, s + len(minor), f"「{major}」", f"（{major}：{len(pos[major])}か所・最初は{line}行目、{minor}：{len(pos[minor])}か所）"
