@@ -36,13 +36,13 @@ kotobazukai rules                              # ルールの一覧
 ## AI の読みも合わせる
 
 ```bash
-kotobazukai review 文.txt --ai 'claude -p' --json > findings.json
+kotobazukai review 文.txt --ai 'claude -p --safe-mode' --json > findings.json
 kotobazukai apply 文.txt --findings findings.json --write
 ```
 
 `apply --write` は元のファイルを書き換えます。付けなければ、直す所を表示するだけです。
 
-`--ai` には、指示文を標準入力で受け、答えを標準出力に出すコマンドを渡します。ほかのチャット型の AI を使う時は、`kotobazukai prompt 文.txt` の出力を貼り、答えを `review --answer 答え.json` で渡します。
+`--ai` には、指示文を標準入力で受け、答えを標準出力に出すコマンドを渡します。`--safe-mode` は、手元の Claude Code の hook や CLAUDE.md を使わずに呼ぶ指定です。付けないと、そこに書いた返信の決まりが混ざり、答えを読めずに終了コード2で終わる事があります。ほかのチャット型の AI を使う時は、`kotobazukai prompt 文.txt` の出力を貼り、答えを `review --answer 答え.json` で渡します。
 
 AI には直した全文ではなく、指摘の一覧を出させます。道具は1件ずつ、元の字が本文にあるか、直しで数字・日時・固有名詞・否定が変わらないかを確かめます。変わると分かった直しは使わず、指摘だけを一覧に残します。
 
