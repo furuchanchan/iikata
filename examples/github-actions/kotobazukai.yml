@@ -1,5 +1,5 @@
 # PR で変わった Markdown / HTML / テキストを調べ、当たった行に注釈を付ける見本。
-# 自分のリポジトリの .github/workflows/ に写し、OWNER を公開先に替える。
+# 自分のリポジトリの .github/workflows/ に写して使う。
 name: kotobazukai
 on:
   pull_request:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "git+https://github.com/OWNER/kotobazukai@v0.1.0"
+      - run: pip install "git+https://github.com/furuchanchan/kotobazukai@v0.1.0"
       - name: Check changed files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
