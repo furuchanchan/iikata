@@ -205,7 +205,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("review", help="道具の指摘と AI の指摘を、1件ずつ確かめて1つの一覧にする")
     p.add_argument("file", help="- で標準入力")
     common(p)
-    p.add_argument("--ai", metavar="COMMAND", help="指示文を標準入力で受け、答えを標準出力に出すコマンド。例：'claude -p'")
+    p.add_argument("--ai", metavar="COMMAND", help="指示文を標準入力で受け、答えを標準出力に出すコマンド。例：'claude -p --safe-mode'")
     p.add_argument("--answer", metavar="FILE", help="prompt の指示文に対する AI の答え。- で標準入力")
     p.add_argument("--note", action="append", default=[], metavar="FILE", help="場面の注意を書いたファイル（--ai と一緒に使う）")
     p.add_argument("--fail-on", choices=["warn", "error", "never"], default="warn")
