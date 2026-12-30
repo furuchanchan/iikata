@@ -1,6 +1,6 @@
 {
   "name": "kotobazukai",
-  "description": "kotobazukai を Claude Code のプラグインとして入れるための一覧",
+  "description": "kotobazukai を Claude Code のプラグインとしてインストールするための一覧",
   "owner": {
     "name": "TechWorker Inc.",
     "url": "https://techworker.co.jp/"
@@ -9,7 +9,7 @@
     {
       "name": "kotobazukai",
       "source": "./",
-      "description": "日本語の仕事のメールを送る前に点検する道具。取引先に失礼な言い方と、AI が書いた日本語の崩れを、理由と直し例つきで知らせる",
+      "description": "日本語のビジネスメールを送る前に点検するツール。取引先に失礼な言い方と、AI が書いた日本語の崩れを、理由と直し方の例を付けて知らせます",
       "version": "0.1.0",
       "category": "productivity",
       "license": "MIT"

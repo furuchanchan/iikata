@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "kotobazukai"
 version = "0.1.0"
-description = "日本語のビジネス文の、言葉遣いの誤りとモデルの日本語の崩れを見つける道具（CLI / Agent Skill / MCP）"
+description = "日本語のビジネスメールの失礼な言い方と、AI が書いた日本語の崩れを見つけるツール（CLI / Agent Skill / MCP）"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
