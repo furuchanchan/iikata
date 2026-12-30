@@ -4,7 +4,7 @@
 
 > **English:** Checks AI-written Japanese business emails before you send them. It points out wording that would sound rude to a client, with a reason and a suggested fix, and tries hard not to flag correct text. Agent Skill, Claude Code plugin, CLI and MCP. Python 3.11+, standard library only.
 
-仕事のメールを不快に感じても、79.48%の人は相手に指摘していません（出典：一般社団法人日本ビジネスメール協会「[ビジネスメール実態調査2026](https://businessmail.or.jp/research/2026-result/)」）。かといって AI に「おかしい所を挙げて」と頼むと、正しいメールにも口を出します。問題の無い社外メール{{N}}通で、Claude Sonnet 5.6 は{{ASK}}通に指摘を付けました。同じモデルにこの道具で読ませると、{{TOOL}}通でした。
+仕事のメールを不快に感じても、79.48%の人は相手に指摘していません（出典：一般社団法人日本ビジネスメール協会「[ビジネスメール実態調査2026](https://businessmail.or.jp/research/2026-result/)」）。かといって AI に「おかしい所を挙げて」と頼むと、正しいメールにも口を出します。問題の無いビジネス文60通で、Claude Sonnet 5.6 は37通に指摘を付けました。同じモデルにこの道具で読ませると、2通でした（[測った結果](#測った結果)）。
 
 ## 直すとこうなる
 
@@ -65,7 +65,19 @@ kotobazukai review メール.txt --ai 'claude -p'
 
 ## 測った結果
 
-{{TABLE}}
+作り物のビジネス文120通（誤りを入れた60通に203か所、問題の無い60通）で測りました。
+
+| | 入れた誤りを見つけた割合 | 指摘が正しい割合 | 問題の無い60通のうち、指摘が付いた数 |
+|---|---|---|---|
+| この道具と Claude Sonnet 5.6 | 76% | **99%** | **2通** |
+| Claude Sonnet 5.6 に頼むだけ | **87%** | 54% | 37通 |
+| この道具と Claude Haiku 5.5 | 69% | **98%** | **3通** |
+| Claude Haiku 5.5 に頼むだけ | **77%** | 24% | 60通 |
+| この道具だけ（AI なし） | 49% | 91% | 6通 |
+
+- 道具の行は、1回目の結果を見て直した後の、同じ文での2回目の測りです。1回目に見つけた割合は77%、指摘が正しい割合は99%でした（Sonnet 5.6）。
+- 文を作ったのも、指摘の正しさを判定したのも Claude です。ほかの会社のモデルが作った文や、実際のメールでは、まだ測っていません。
+- 測り方、合格の線、届かなかった版の数は [bench/detection.md](bench/detection.md) にあります。
 
 ## 本文がどこへ送られるか
 
