@@ -62,9 +62,10 @@ class Finding:
     suggestion: str = ""
     replacement: str | None = None  # text の代わりに、そのまま入れられる形。無ければ、人か AI が考える
     source: str = "tool"            # tool＝辞書、ai＝言語モデルの読み
+    question: dict | None = None    # 答え漏れの時だけ。相手のメールの中の、質問の字と位置
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        return {k: v for k, v in asdict(self).items() if k != "question" or v}
 
 
 @dataclass

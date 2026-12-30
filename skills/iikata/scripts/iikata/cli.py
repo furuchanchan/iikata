@@ -9,6 +9,7 @@ from pathlib import Path
 from . import __version__
 from .engine import AUDIENCES, check, load_rules
 from .meaning import compare
+from .reply import unanswered
 from .revise import apply_findings, ask, build_prompt, merge, parse_answer
 from .shadow import FORMATS, detect_format
 
@@ -27,7 +28,8 @@ def _failed(findings, fail_on: str) -> bool:
 def _print_text(path: str, findings, broken) -> None:
     name = "標準入力" if path == "-" else path
     for f in findings:
-        print(f"{name}:{f.line}:{f.column} [{LABEL[f.severity]}] {f.rule} {f.name}「{f.text.replace(chr(10), ' ')}」")
+        place = f"{f.question['path']}:{f.question['line']}:{f.question['column']}" if f.question else f"{name}:{f.line}:{f.column}"
+        print(f"{place} [{LABEL[f.severity]}] {f.rule} {f.name}「{f.text.replace(chr(10), ' ')}」")
         print(f"    理由：{f.reason}")
         if f.ok_when:
             print(f"    問題ない時：{f.ok_when}")
@@ -76,8 +78,13 @@ def cmd_check(args) -> int:
     return int(bad)
 
 
+def _prompt(args, text: str, fmt: str, incoming: str | None) -> str:
+    return build_prompt(text, fmt, args.audience, "\n\n".join(_read(p) for p in args.note), incoming)
+
+
 def cmd_prompt(args) -> int:
-    print(build_prompt(_read(args.file), args.format or detect_format(args.file), args.audience, "\n\n".join(_read(p) for p in args.note)))
+    incoming = _read(args.reply_to) if args.reply_to else None
+    print(_prompt(args, _read(args.file), args.format or detect_format(args.file), incoming))
     return 0
 
 
@@ -99,8 +106,12 @@ def cmd_review(args) -> int:
     text, fmt = _read(args.file), args.format or detect_format(args.file)
     if bool(args.ai) == bool(args.answer):
         raise ValueError("--ai か --answer のどちらか1つを付けてください")
-    answer = _read(args.answer) if args.answer else ask(args.ai, build_prompt(text, fmt, args.audience, "\n\n".join(_read(p) for p in args.note)))
-    findings, rejected = merge(text, parse_answer(answer), fmt, args.audience)
+    incoming = _read(args.reply_to) if args.reply_to else None
+    answer = parse_answer(_read(args.answer) if args.answer else ask(args.ai, _prompt(args, text, fmt, incoming)))
+    findings, rejected = merge(text, answer, fmt, args.audience)
+    if incoming is not None:
+        missed, unsure = unanswered(text, incoming, args.reply_to, answer)
+        findings, rejected = findings + missed, rejected + unsure
     _report(args.file, findings, rejected, args.output)
     return int(_failed(findings, args.fail_on))
 
@@ -200,6 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", help="- で標準入力")
     common(p)
     p.add_argument("--note", action="append", default=[], metavar="FILE", help="場面の注意を書いたファイル。複数可")
+    p.add_argument("--reply-to", metavar="FILE", help="相手のメール。渡すと、返信が答えていない質問・頼み事も挙げる")
     p.set_defaults(func=cmd_prompt)
 
     p = sub.add_parser("review", help="道具の指摘と AI の指摘を、1件ずつ確かめて1つの一覧にする")
@@ -208,6 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ai", metavar="COMMAND", help="指示文を標準入力で受け、答えを標準出力に出すコマンド。例：'claude -p --safe-mode'")
     p.add_argument("--answer", metavar="FILE", help="prompt の指示文に対する AI の答え。- で標準入力")
     p.add_argument("--note", action="append", default=[], metavar="FILE", help="場面の注意を書いたファイル（--ai と一緒に使う）")
+    p.add_argument("--reply-to", metavar="FILE", help="相手のメール。渡すと、返信が答えていない質問・頼み事も挙げる")
     p.add_argument("--fail-on", choices=["warn", "error", "never"], default="warn")
     output(p)
     p.set_defaults(func=cmd_review)

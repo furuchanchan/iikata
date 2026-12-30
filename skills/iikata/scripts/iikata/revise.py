@@ -17,6 +17,7 @@ from pathlib import Path
 from .checks import uncertain_letters
 from .engine import Finding, check
 from .meaning import compare, negation_flipped, values_changed
+from .reply import FORMAT, TASK
 
 TYPES_FILE = Path(__file__).parent / "reading" / "types.toml"
 
@@ -26,8 +27,8 @@ def reading_types() -> dict[str, dict]:
     return {t["id"]: t for t in tomllib.loads(TYPES_FILE.read_text("utf-8"))["type"]}
 
 
-def build_prompt(text: str, fmt: str = "text", audience: str = "auto", note: str = "") -> str:
-    """どの言語モデルにも渡せる指示文。返事は指摘の一覧（JSON）で受け取る。"""
+def build_prompt(text: str, fmt: str = "text", audience: str = "auto", note: str = "", incoming: str | None = None) -> str:
+    """どの言語モデルにも渡せる指示文。返事は指摘の一覧（JSON）で受け取る。incoming は相手のメールで、渡すと答え漏れも聞く。"""
     reader = {"external": "取引先など社外の人", "internal": "社内の人"}.get(audience, "本文から読み取る（社外か社内か、上司か同僚か）")
     lines = ["日本語のビジネス文を読み、下の型に当たる所だけを挙げます。文章は書き直しません。", "",
              f"読み手：{reader}", "", "## 探す型"]
@@ -50,9 +51,11 @@ def build_prompt(text: str, fmt: str = "text", audience: str = "auto", note: str
         for i, f in enumerate(findings, 1):
             lines.append(f"{i}. [{'誤り' if f.severity == 'error' else '注意'}] {f.line}行目「{f.text}」：{f.reason}"
                          + (f" 直し例：{f.suggestion}" if f.suggestion else "") + (f" 問題ない時：{f.ok_when}" if f.ok_when else ""))
-    fence = "`" * max(4, max((len(r) + 1 for r in re.findall(r"`+", text)), default=4))
+    fence = "`" * max(4, max((len(r) + 1 for r in re.findall(r"`+", text + (incoming or ""))), default=4))
+    if incoming is not None:
+        lines += ["", TASK, "", "## 相手のメール", fence, incoming.rstrip("\n"), fence]
     lines += ["", "## 本文", fence, text.rstrip("\n"), fence, "", "次の形の JSON だけを返してください。当たる所が無ければ findings は [] です。",
-              '{"findings": [{"rule": "R3", "text": "本文の語句", "reason": "だれの何を、どう決めつけているか", "replace": "直した語句、空の文字列、または null"}]'
+              "{" + (FORMAT + ", " if incoming is not None else "") + '"findings": [{"rule": "R3", "text": "本文の語句", "reason": "だれの何を、どう決めつけているか", "replace": "直した語句、空の文字列、または null"}]'
               + (', "tool": [{"n": 1, "ok": false, "replace": "直した語句、空の文字列、または null"}]' if findings else "") + "}"]
     return "\n".join(lines)
 
