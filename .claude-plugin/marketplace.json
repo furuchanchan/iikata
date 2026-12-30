@@ -10,7 +10,7 @@
       "name": "iikata",
       "source": "./",
       "description": "日本語のビジネスメールを送る前に点検するツール。取引先に失礼な言い方と、AI が書いた日本語の崩れを、理由と直し方の例を付けて知らせます",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "category": "productivity",
       "license": "MIT"
     }
