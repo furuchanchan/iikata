@@ -23,10 +23,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKILL = HERE.parent / "skills" / "kotobazukai"
+SKILL = HERE.parent / "skills" / "iikata"
 sys.path.insert(0, str(SKILL / "scripts"))
-from kotobazukai import check, compare  # noqa: E402
-from kotobazukai.revise import apply_findings, build_prompt, merge, parse_answer  # noqa: E402
+from iikata import check, compare  # noqa: E402
+from iikata.revise import apply_findings, build_prompt, merge, parse_answer  # noqa: E402
 
 OUT = HERE / "results" / "fix_power"
 QWEN = "mlx-community/Qwen3-4B-Instruct-2507-4bit"

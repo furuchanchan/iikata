@@ -1,10 +1,10 @@
 ---
-name: kotobazukai
+name: iikata
 description: 日本語のビジネス文（取引先へのメール、チャット、お詫び・断り、提案書、日程調整）の、敬語の誤り、相手に失礼な言い方、簡体字や直訳調などモデルの日本語の崩れを見つけ、その所だけを直す。文面を書いた後や、「敬語を見て」「失礼が無いか見て」「日本語が不自然」と頼まれた時に使う。Finds and minimally fixes keigo errors, impolite wording and LLM artifacts in Japanese business writing.
 license: MIT
 ---
 
-# kotobazukai
+# iikata
 
 **指摘された所だけを直す。書いていない事を足さない。** 全文を書き直すと、数字や約束が変わり、誤りが増える。
 

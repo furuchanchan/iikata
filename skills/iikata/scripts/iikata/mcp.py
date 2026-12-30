@@ -35,7 +35,7 @@ def handle(request: dict) -> dict | None:
     reply = {"jsonrpc": "2.0", "id": request["id"]}
     if method == "initialize":
         return {**reply, "result": {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
-                                    "serverInfo": {"name": "kotobazukai", "version": __version__}}}
+                                    "serverInfo": {"name": "iikata", "version": __version__}}}
     if method == "ping":
         return {**reply, "result": {}}
     if method == "tools/list":

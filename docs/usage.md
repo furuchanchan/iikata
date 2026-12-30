@@ -9,7 +9,7 @@
 `gate` は AI を使いません。見つけた割合は49%なので、通っても誤りがないとは言えません。文脈で決まる誤りまで見るときは、送る前に `review` をかけ、人が確かめてください。
 
 ```console
-$ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"}' | kotobazukai gate
+$ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"}' | iikata gate
 {"stops": [{"rule": "B001 自分側の動作に尊敬語", "text": "弊社が資料をご覧になりました", "why": "…"}], "notes": []}
 ```
 
@@ -18,7 +18,7 @@ $ echo '{"text": "弊社が資料をご覧になりました。", "kind": "mail"
 ## 直した後に数字や名前が変わっていないかを調べる
 
 ```bash
-kotobazukai check 直した後.txt --against 直す前.txt
+iikata check 直した後.txt --against 直す前.txt
 ```
 
 AI に書き直させたときに、数字・日時・固有名詞・否定が変わっていないかを比べます。
@@ -26,31 +26,31 @@ AI に書き直させたときに、数字・日時・固有名詞・否定が�
 ## ファイルを点検する
 
 ```bash
-kotobazukai check 文.txt                       # 人が読む形
-kotobazukai check --json --fail-on error < 文  # 標準入力から。「誤り」がある時だけ失敗にする
-kotobazukai rules                              # ルールの一覧
+iikata check 文.txt                       # 人が読む形
+iikata check --json --fail-on error < 文  # 標準入力から。「誤り」がある時だけ失敗にする
+iikata rules                              # ルールの一覧
 ```
 
-終了コードは、0が指摘なし、1が指摘あり、2が kotobazukai 自体の失敗です。読み手が社外か社内かは本文から判断します。判断が違うときは `--audience external` か `--audience internal` を付けてください。
+終了コードは、0が指摘なし、1が指摘あり、2が iikata 自体の失敗です。読み手が社外か社内かは本文から判断します。判断が違うときは `--audience external` か `--audience internal` を付けてください。
 
 ## AI の指摘も合わせる
 
 ```bash
-kotobazukai review 文.txt --ai 'claude -p --safe-mode' --json > findings.json
-kotobazukai apply 文.txt --findings findings.json --write
+iikata review 文.txt --ai 'claude -p --safe-mode' --json > findings.json
+iikata apply 文.txt --findings findings.json --write
 ```
 
 `apply --write` は元のファイルを書き換えます。`--write` を付けなければ、直すところを表示するだけです。
 
-`--ai` には、指示文を標準入力で受け取り、答えを標準出力に出すコマンドを指定します。`--safe-mode` は、手元の Claude Code の hook や CLAUDE.md を使わずに呼び出すための指定です。付けないと、hook や CLAUDE.md に書いた返信の決まりが答えに混ざり、答えを読み取れずに終了コード2で終わることがあります。ほかのチャット型の AI を使うときは、`kotobazukai prompt 文.txt` の出力を貼り付け、返ってきた答えを `review --answer 答え.json` で渡します。
+`--ai` には、指示文を標準入力で受け取り、答えを標準出力に出すコマンドを指定します。`--safe-mode` は、手元の Claude Code の hook や CLAUDE.md を使わずに呼び出すための指定です。付けないと、hook や CLAUDE.md に書いた返信の決まりが答えに混ざり、答えを読み取れずに終了コード2で終わることがあります。ほかのチャット型の AI を使うときは、`iikata prompt 文.txt` の出力を貼り付け、返ってきた答えを `review --answer 答え.json` で渡します。
 
-AI には、直した全文ではなく指摘の一覧を出させます。kotobazukai は、指摘された語句が本文にあるか、直しても数字・日時・固有名詞・否定が変わらないかを1件ずつ確かめます。変わると分かった直しは使わず、指摘だけを一覧に残します。
+AI には、直した全文ではなく指摘の一覧を出させます。iikata は、指摘された語句が本文にあるか、直しても数字・日時・固有名詞・否定が変わらないかを1件ずつ確かめます。変わると分かった直しは使わず、指摘だけを一覧に残します。
 
 ## そのほかのつなぎ方
 
 - Claude Code の hook：[examples/claude_code_hook.py](../examples/claude_code_hook.py)
-- GitHub Actions：[examples/github-actions/kotobazukai.yml](../examples/github-actions/kotobazukai.yml)
-- MCP：`kotobazukai mcp`（標準入出力）。例：`claude mcp add kotobazukai -- kotobazukai mcp`
+- GitHub Actions：[examples/github-actions/iikata.yml](../examples/github-actions/iikata.yml)
+- MCP：`iikata mcp`（標準入出力）。例：`claude mcp add iikata -- iikata mcp`
 
 ## 苦手なことの詳細
 
@@ -60,16 +60,16 @@ AI には、直した全文ではなく指摘の一覧を出させます。kotob
 - 社内のチャットか社外への文かは、本文の手がかりだけで決めています。手がかりのない短い文は、社外への文として扱います。
 - 事実の誤りは分かりません。依頼と違う日付が書いてあっても、文面だけでは見つけられません。
 - 「御社」と「貴社」は、混ざっているときだけ指摘します。書面は「貴社」、会話は「御社」が一般的ですが、どちらかには決めません。
-- 言葉そのものを説明する文書（この README など）では、例として挙げた語や、かぎ括弧の多さを指摘してしまいます。`--disable A104` を付けるか、行に `kotobazukai-ignore-line` と書けば外せます。
+- 言葉そのものを説明する文書（この README など）では、例として挙げた語や、かぎ括弧の多さを指摘してしまいます。`--disable A104` を付けるか、行に `iikata-ignore-line` と書けば外せます。
 - AI の指摘は使うモデルによって変わります。どの指摘も「注意」とし、送信を止める理由には使いません。
 - 直しても数字や名前が変わらないかは、文字を比べて確かめているだけです。言い換えで意味が変わったときなど、見逃すことがあります。
 
 ## ルールを追加する
 
-ルールは [rules/](../skills/kotobazukai/scripts/kotobazukai/rules) にある TOML です。指摘すべき例（bad）と、指摘してはいけない例（good）を必ず書いてください。書いた例がそのままテストになります。
+ルールは [rules/](../skills/iikata/scripts/iikata/rules) にある TOML です。指摘すべき例（bad）と、指摘してはいけない例（good）を必ず書いてください。書いた例がそのままテストになります。
 
 ```bash
 python3 -m unittest discover -s tests -t .
 ```
 
-見つける数を増やすことより、間違った指摘を減らすことを優先しています。文脈で決まる誤りは正規表現のルールに足さず、[reading/types.toml](../skills/kotobazukai/scripts/kotobazukai/reading/types.toml) に「どんなときに誤りか」と「どんなときは問題ないか」を書いてください。
+見つける数を増やすことより、間違った指摘を減らすことを優先しています。文脈で決まる誤りは正規表現のルールに足さず、[reading/types.toml](../skills/iikata/scripts/iikata/reading/types.toml) に「どんなときに誤りか」と「どんなときは問題ないか」を書いてください。

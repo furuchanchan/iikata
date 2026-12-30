@@ -30,7 +30,7 @@ INLINE_TAGS = {"a", "b", "strong", "span", "em", "i", "mark", "small", "u", "sub
 BULLET_RE = re.compile(r"^[ \t　]*(?:(?:#{1,6}|[-*+]|\d+[.)．）])[ \t　]+|[・■□●○◆◇▼▶※][ \t　]*)+", re.M)
 # 相手の文の引き写し：行頭の > と、転送・返信の見出しより後ろ
 REPLY_RE = re.compile(r"^[ \t]*[>＞][^\n]*$|^-{3,}[ \t]*(?:Original Message|Forwarded message|元のメッセージ|転送メッセージ)[^\n]*\n.*\Z", re.M | re.S | re.I)
-IGNORE_RE = re.compile(r"kotobazukai-ignore-start.*?(?:kotobazukai-ignore-end|\Z)|^[^\n]*kotobazukai-ignore-line[^\n]*$", re.S | re.M)
+IGNORE_RE = re.compile(r"iikata-ignore-start.*?(?:iikata-ignore-end|\Z)|^[^\n]*iikata-ignore-line[^\n]*$", re.S | re.M)
 
 
 @dataclass

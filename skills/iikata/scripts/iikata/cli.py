@@ -172,7 +172,7 @@ def cmd_mcp(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="kotobazukai", description="日本語のビジネス文の、言葉遣いの誤りとモデルの日本語の崩れを見つけます。",
+    parser = argparse.ArgumentParser(prog="iikata", description="日本語のビジネス文の、言葉遣いの誤りとモデルの日本語の崩れを見つけます。",
                                      epilog="終了コード：0＝指摘なし、1＝指摘あり、2＝道具の失敗")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -246,5 +246,5 @@ def main(argv: list[str] | None = None) -> int:
     except BrokenPipeError:
         return 2
     except Exception as error:  # 終了コード1（指摘あり）と取り違えられないように、失敗は必ず2で返す
-        print(f"kotobazukai: {type(error).__name__}: {error}", file=sys.stderr)
+        print(f"iikata: {type(error).__name__}: {error}", file=sys.stderr)
         return 2

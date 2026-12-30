@@ -1,6 +1,6 @@
 import unittest
 
-from kotobazukai import compare
+from iikata import compare
 
 
 def kinds(before, after):

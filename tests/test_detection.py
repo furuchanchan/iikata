@@ -1,8 +1,8 @@
 import unittest
 
-from kotobazukai import check
-from kotobazukai.hanzi import TO_JA, is_foreign
-from kotobazukai.shadow import build_shadow
+from iikata import check
+from iikata.hanzi import TO_JA, is_foreign
+from iikata.shadow import build_shadow
 
 
 def ids(text, **kw):
@@ -18,8 +18,8 @@ class Protected(unittest.TestCase):
                 self.assertEqual(set(), ids(text) - {"A101"})
 
     def test_ignore_marks(self):
-        self.assertEqual(set(), ids("ご拝見しました。 <!-- kotobazukai-ignore-line -->"))
-        self.assertEqual([4], [f.line for f in check("kotobazukai-ignore-start\nご拝見しました。\nkotobazukai-ignore-end\nご拝見しました。")])
+        self.assertEqual(set(), ids("ご拝見しました。 <!-- iikata-ignore-line -->"))
+        self.assertEqual([4], [f.line for f in check("iikata-ignore-start\nご拝見しました。\niikata-ignore-end\nご拝見しました。")])
 
     def test_shadow_keeps_length_and_lines(self):
         text = "# 見出し\n「引用」と `code`\n| a | b |\n> 返信\n"

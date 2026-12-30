@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kotobazukai.meaning import negation_flipped
-from kotobazukai.revise import apply_findings, build_prompt, merge, parse_answer, reading_types
+from iikata.meaning import negation_flipped
+from iikata.revise import apply_findings, build_prompt, merge, parse_answer, reading_types
 
 from .test_cli import run
 

@@ -13,4 +13,4 @@ labels: missed
 
 **使い方**：`check` ／ `gate` ／ `review`（使った AI の名前）／ Skill（使った AI の名前）
 
-**バージョン**（`kotobazukai --version`）
+**バージョン**（`iikata --version`）

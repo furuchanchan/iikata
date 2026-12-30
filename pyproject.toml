@@ -3,8 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kotobazukai"
-version = "0.1.0"
+name = "iikata"
+version = "0.2.0"
 description = "日本語のビジネスメールの失礼な言い方と、AI が書いた日本語の崩れを見つけるツール（CLI / Agent Skill / MCP）"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,7 +22,7 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
-kotobazukai = "kotobazukai.cli:main"
+iikata = "iikata.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["skills/kotobazukai/scripts/kotobazukai"]
+packages = ["skills/iikata/scripts/iikata"]

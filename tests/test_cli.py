@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-RUN = Path(__file__).resolve().parent.parent / "skills" / "kotobazukai" / "scripts" / "run.py"
+RUN = Path(__file__).resolve().parent.parent / "skills" / "iikata" / "scripts" / "run.py"
 CLEAN = "お世話になっております。\n資料をお送りします。ご査収ください。\n"
 ERROR = "お世話になっております。\n弊社が資料をご覧になりました。\n"
 WARN = "お世話になっております。\n資料はご自由にお使いください。\n"

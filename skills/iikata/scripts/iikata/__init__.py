@@ -2,5 +2,5 @@
 from .engine import Finding, check, load_rules
 from .meaning import compare
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["Finding", "check", "compare", "load_rules", "__version__"]

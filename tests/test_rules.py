@@ -2,8 +2,8 @@
 import re
 import unittest
 
-from kotobazukai import check, load_rules
-from kotobazukai.checks import CHECKS
+from iikata import check, load_rules
+from iikata.checks import CHECKS
 
 RULES = load_rules()
 
