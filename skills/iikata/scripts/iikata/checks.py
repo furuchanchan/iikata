@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from datetime import date
 
 from . import hanzi
 from .shadow import MARK, MASK, Shadow, build_shadow, quote_spans
@@ -17,6 +18,7 @@ TASK_RE = re.compile(
     r"|(?:[おご][^、。\n\s]{1,8}?|て|で)(?:ください|下さい|くださ[るい])|て(?:もらえ|もらって|ほしい|欲しい)|(?:いただい|頂い)た(?:うえ|上)で|(?:のうえ|の上)、|(?:を|も)お願い")
 JOIN_RE = re.compile(r"あわせて|併せて|加えて|さらに|また、|とともに|と同時に|それと")
 APOLOGY_RE = re.compile(r"(?:申し訳(?:ござい|あり|御座い)ません(?:でした)?|お詫び(?:を)?(?:申し上げ|いたし|致し)ます|失礼(?:いた|致)しました)[^。\n]{0,3}$")
+SORRY_RE = re.compile(r"(?:申し訳(?:ござい|あり|御座い)ません(?:でした)?|お詫び(?:を)?(?:申し上げ|いたし|致し)ます)$")
 THANKS_RE = re.compile(r"(?:ありがとうござい(?:ます|ました)|感謝(?:申し上げ|いたし|致し)ます|(?:お礼|御礼)(?:を)?申し上げます)[ 　]*$")
 MINOR_APOLOGY_RE = re.compile(r"(?:返信|返事|連絡|回答)が(?:大変)?(?:遅|おそ)")
 SPECIFIC_THANKS_RE = re.compile(r"ご?指摘|お?知らせ|ご?連絡|お問い合わせ|ご?報告")
@@ -150,12 +152,13 @@ def _balanced(text: str, o: str, c: str) -> bool:
 
 
 def exclamation(shadow: Shadow, ctx, fmt):
+    # 人が書いたメールでは、ふつうの感嘆符はよく使われる。重ねた時と、お詫びの文にある時だけを見る
     hits = list(re.finditer(r"(?<=[ぁ-んァ-ヴー一-龥）)」])[！!]+", shadow.marks))
     double = [m for m in hits if len(m.group()) > 1]
-    if hits and ctx.external and not ctx.chat:
-        yield hits[0].start(), hits[0].end(), "「。」", f"（{len(hits)}か所）"
+    if hits and ctx.external and not ctx.chat and any(SORRY_RE.search(x[2]) for x in _sentences(shadow.text)):
+        yield hits[0].start(), hits[0].end(), "「。」", f"（お詫びの文の感嘆符、{len(hits)}か所）"
     elif double and ctx.external:
-        yield double[0].start(), double[0].end(), "「。」", f"（{len(double)}か所）"
+        yield double[0].start(), double[0].end(), "「。」", f"（重ねた感嘆符、{len(double)}か所）"
 
 
 def emoji(shadow: Shadow, ctx, fmt):
@@ -262,8 +265,47 @@ def open_schedule(shadow: Shadow, ctx, fmt):
         yield m.start(), m.end(), "", ""
 
 
+WEEK = "月火水木金土日"
+WEEKDAY_RE = re.compile(
+    r"(?<![\d/.-])(?:(?P<y>\d{4})[ 　]?[年/.-][ 　]?(?P<m1>\d{1,2})[ 　]?[月/.-][ 　]?(?P<d1>\d{1,2})|(?P<m2>\d{1,2})[ 　]?[月/][ 　]?(?P<d2>\d{1,2}))[ 　]?日?[ 　]?"
+    rf"(?:[（(][ 　]?(?P<w1>[{WEEK}])(?:曜日?)?(?:[・･、,/ 　]?[祝休]日?)?[ 　]?[）)]|(?P<w2>[{WEEK}])曜日?)")
+UNSURE_DAYS = 120  # 年の無い日付がこれより遠い時は、反対側の年の日付かもしれない
+
+
+def _today() -> date:
+    return date.today()
+
+
+def _date(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def weekday(shadow: Shadow, ctx, fmt):
+    """日付に添えた曜日が、暦と合わない所。年が無ければ、今日に一番近い年の日付として見る。"""
+    text, today = shadow.text, _today()
+    years = {int(y) for y in re.findall(r"(?<!\d)(20\d\d)(?=[ 　]?[年/.-])", shadow.source)}
+    for m in WEEKDAY_RE.finditer(text):
+        month, day, wrote = int(m["m1"] or m["m2"]), int(m["d1"] or m["d2"]), m["w1"] or m["w2"]
+        near = sorted(filter(None, (_date(today.year + i, month, day) for i in (-1, 0, 1))), key=lambda d: abs(d - today))
+        if m["y"]:
+            maybe = [_date(int(m["y"]), month, day)]
+        else:
+            line = _line_of(text, m.start())
+            told = years | ({today.year - 1} if re.search("昨年|去年|前年", line) else set()) | ({today.year + 1} if re.search("来年|翌年", line) else set())
+            far = near and abs(near[0] - today).days > UNSURE_DAYS
+            maybe = near[:2 if far else 1] + [_date(y, month, day) for y in told]
+        maybe = [d for d in maybe if d]
+        if not maybe or any(WEEK[d.weekday()] == wrote for d in maybe):
+            continue
+        other = next((d.year for d in near if WEEK[d.weekday()] == wrote and d not in maybe), None)
+        yield m.start(), m.end(), "", f"（{maybe[0].year}年{month}月{day}日は{WEEK[maybe[0].weekday()]}曜日" + (f"。{wrote}曜日になるのは{other}年）" if other else "）")
+
+
 CHECKS = {f.__name__: f for f in (foreign_kanji, maybe_foreign_kanji, foreign_script, maybe_foreign_script, markdown_residue, unbalanced_quote, exclamation, emoji,
-                                  quote_overuse, mixed_your_company, mixed_our_company, many_requests, thanks_after_apology, open_schedule)}
+                                  quote_overuse, mixed_your_company, mixed_our_company, many_requests, thanks_after_apology, open_schedule, weekday)}
 
 
 def run(name: str, shadow: Shadow, ctx, fmt: str):

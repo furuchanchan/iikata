@@ -86,7 +86,7 @@ class Gate(unittest.TestCase):
         self.assertIn("そのままで構いません", r["notes"][0]["why"])
 
     def test_kind_only_chooses_the_scene(self):
-        text = "資料をお送りします！"
+        text = "お送りするのが遅れ、申し訳ございません。明日お届けします！"
         self.assertEqual([], self.call(text=text, kind="dm")[1]["notes"])
         self.assertEqual(1, len(self.call(text=text, kind="form")[1]["notes"]))
         for kind in ("fax", None, 3, ["mail"]):

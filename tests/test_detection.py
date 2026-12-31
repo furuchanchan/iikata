@@ -1,4 +1,6 @@
 import unittest
+from datetime import date, timedelta
+from unittest import mock
 
 from iikata import check
 from iikata.hanzi import TO_JA, is_foreign
@@ -83,6 +85,34 @@ class Audience(unittest.TestCase):
     def test_one_place_gets_one_finding(self):
         fs = check("資料はご拝見されましたか。")
         self.assertEqual(1, len(fs), fs)
+
+
+class Weekday(unittest.TestCase):
+    def found(self, text, today=date(2026, 12, 20)):
+        with mock.patch("iikata.checks._today", return_value=today):
+            return [f.reason for f in check(text) if f.rule == "A115"]
+
+    def test_right_dates_have_no_finding(self):
+        # どの日に点検しても、前後半年の正しい日付には、どの書き方でも指摘しない
+        forms = ("{m}月{d}日（{w}）", "{m}/{d}({w})", "{m}月{d}日 {w}曜日", "{m:02}/{d:02}（{w}曜）", "{y}年{m}月{d}日（{w}・祝）", "{y}/{m}/{d}({w})", "{y}-{m:02}-{d:02} ({w})")
+        for today in (date(2026, 12, 20), date(2027, 1, 5), date(2028, 2, 29), date(2027, 7, 1)):
+            for i in range(-182, 183):
+                day = today + timedelta(i)
+                text = "、".join(f.format(y=day.year, m=day.month, d=day.day, w="月火水木金土日"[day.weekday()]) for f in forms)
+                self.assertEqual([], self.found(text, today), (today, text))
+
+    def test_wrong_weekday_is_found_even_if_it_fits_the_year_before(self):
+        self.assertIn("（2027年1月5日は火曜日。月曜日になるのは2026年）", self.found("1月5日（月）に伺います。")[0])
+        self.assertIn("（2026年12月22日は火曜日）", self.found("12/22（金）に伺います。")[0])
+        for text in ("１月５日（月）", "1/5 (月)", "1月5日月曜日", "2027年1月5日（月）", "1月11日（火・祝）", "1月5日（月曜日）"):
+            with self.subTest(text=text):
+                self.assertEqual(1, len(self.found(text)))
+
+    def test_another_year_is_not_a_mistake(self):
+        for text in ("2025年12月1日（月）に始めました。", "2025年の実績です。\n12月1日（月）に始めました。", "昨年の12月1日（月）に始めました。", "来年の12月1日（水）に開きます。",
+                     "7/2（木）", "7/2（金）", "「1月5日（月）」とありました。", "> 1月5日（月）に伺います。", "1/2（半分）", "13/5（月）", "2/30（月）", "1月9日・10日（土日）", "26/1/5（月）"):
+            with self.subTest(text=text):
+                self.assertEqual([], self.found(text))
 
 
 if __name__ == "__main__":

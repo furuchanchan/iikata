@@ -75,7 +75,7 @@ class Prompt(unittest.TestCase):
     def test_without_the_mail_nothing_changes(self):
         # --reply-to を足す前の指示文と出力の控え。型やルールを直した時だけ、作り直す
         sha = lambda t: hashlib.sha256(t.encode()).hexdigest()[:16]
-        self.assertEqual("1427e3beba91f969", sha(run("prompt", "-", stdin=TEXT)[1]))
+        self.assertEqual("4b052d549caf062f", sha(run("prompt", "-", stdin=TEXT)[1]))
         with tempfile.TemporaryDirectory() as d:
             Path(d, "a.json").write_text(json.dumps({"findings": [ai("たいした手間ではないので", "恐れ入りますが"), ai("無い字", None)]}), "utf-8")
             args = ("review", "-", "--answer", str(Path(d, "a.json")))

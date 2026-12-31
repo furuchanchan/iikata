@@ -27,7 +27,7 @@ class Compare(unittest.TestCase):
 
     def test_removing_a_flagged_part_is_not_a_break(self):
         self.assertEqual({}, kinds("お世話になっております。事前のご準備は不要です。10時に伺います。", "お世話になっております。10時に伺います。"))
-        self.assertEqual({}, kinds("弊社とのMTGの件です。貴社に伺います。", "弊社との打ち合わせの件です。貴社に伺います。"))
+        self.assertEqual({}, kinds("弊社の資料はASAPでお送りします。貴社に伺います。", "弊社の資料はできるだけ早くお送りします。貴社に伺います。"))
 
     def test_a_lost_unit_or_day_asks_for_confirmation(self):
         self.assertEqual({"number": "confirm"}, kinds("3名で伺います。資料は3件です。", "伺います。資料は3件です。"))
